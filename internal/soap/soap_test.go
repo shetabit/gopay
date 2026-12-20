@@ -90,6 +90,32 @@ func TestCallSendsQualifiedNestedAndTypedParams(t *testing.T) {
 	}
 }
 
+func TestCallSendsAnEncodedRequest(t *testing.T) {
+	server := gatewaytest.NewServer(t)
+	server.Text("POST /ref", http.StatusOK, "text/xml", `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">
+<soapenv:Body><ns1:verifyTransactionResponse xmlns:ns1="urn:Foo"><result xsi:type="xsd:double">10000.0</result>
+</ns1:verifyTransactionResponse></soapenv:Body></soapenv:Envelope>`)
+
+	answer, err := soap.Call(context.Background(), httpx.Client{}, server.URL+"/ref", "", soap.Request{
+		Namespace: "urn:Foo",
+		Operation: "verifyTransaction",
+		Encoded:   true,
+		Params:    []soap.Param{{Name: "String_1", Value: "R1", Type: "xsd:string"}},
+	})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := answer.Get("result"); got != "10000.0" {
+		t.Errorf(`Get("result") = %q`, got)
+	}
+	want := `<ns:verifyTransaction xmlns:ns="urn:Foo" soap:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">` +
+		`<String_1 xsi:type="xsd:string">R1</String_1></ns:verifyTransaction>`
+	if body := string(server.Request(0).Body); !strings.Contains(body, want) {
+		t.Errorf("the envelope lacks %s:\n%s", want, body)
+	}
+}
+
 func TestCallReturnsTheFaultOfTheService(t *testing.T) {
 	server := gatewaytest.NewServer(t)
 	server.Text("POST /pgw", http.StatusInternalServerError, "text/xml", `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">

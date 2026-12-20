@@ -20,6 +20,7 @@ type Request struct {
 	Namespace string // the namespace of the operation
 	Operation string
 	Qualified bool // whether the params are in the namespace of the operation, as in document/literal services
+	Encoded   bool // whether the service is rpc/encoded, which takes the SOAP encoding style
 	Params    []Param
 }
 
@@ -90,13 +91,17 @@ func envelope(req Request) []byte {
 	name := req.Operation
 	switch {
 	case req.Qualified:
-		fmt.Fprintf(&b, `<%s xmlns="%s">`, name, escape(req.Namespace))
+		fmt.Fprintf(&b, `<%s xmlns="%s"`, name, escape(req.Namespace))
 	case req.Namespace != "":
 		name = "ns:" + name
-		fmt.Fprintf(&b, `<%s xmlns:ns="%s">`, name, escape(req.Namespace))
+		fmt.Fprintf(&b, `<%s xmlns:ns="%s"`, name, escape(req.Namespace))
 	default:
-		fmt.Fprintf(&b, "<%s>", name)
+		fmt.Fprintf(&b, "<%s", name)
 	}
+	if req.Encoded {
+		b.WriteString(` soap:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"`)
+	}
+	b.WriteString(">")
 	writeParams(&b, req.Params)
 	fmt.Fprintf(&b, "</%s>", name)
 	b.WriteString("</soap:Body></soap:Envelope>")
