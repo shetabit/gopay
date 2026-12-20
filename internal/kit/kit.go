@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/shetabit/gopay"
 )
@@ -279,3 +280,7 @@ func RequireID(tx gopay.Transaction) error {
 	}
 	return nil
 }
+
+// Tehran is the time zone of Iran, which has had no daylight saving time
+// since 2022. It needs no time zone database.
+var Tehran = time.FixedZone("Asia/Tehran", 3*3600+1800)

@@ -128,3 +128,17 @@ func TestRequestsStopWithTheirContext(t *testing.T) {
 type roundTripper func(*http.Request) (*http.Response, error)
 
 func (f roundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestResponseText(t *testing.T) {
+	long := strings.Repeat("خطا ", 100)
+	tests := map[string]string{
+		"  the terminal is not valid\n": "the terminal is not valid",
+		long:                            strings.ToValidUTF8(long[:200], "") + "…",
+	}
+	for body, want := range tests {
+		r := &httpx.Response{Body: []byte(body)}
+		if got := r.Text(); got != want {
+			t.Errorf("Text = %q, want %q", got, want)
+		}
+	}
+}

@@ -11,6 +11,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -47,6 +48,12 @@ func (r *Response) Decode(v any) error {
 		return r.Unexpected(err)
 	}
 	return nil
+}
+
+// Text returns the start of the body as text, for the gateways that refuse
+// in plain text.
+func (r *Response) Text() string {
+	return strings.TrimSpace(strings.ToValidUTF8(snippet(r.Body), ""))
 }
 
 // Unexpected returns err as the error of an answer the gateway was not

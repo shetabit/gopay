@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"regexp"
 	"testing"
+	"time"
 
 	"github.com/shetabit/gopay"
 	"github.com/shetabit/gopay/internal/kit"
@@ -275,5 +276,13 @@ func TestRequireID(t *testing.T) {
 	}
 	if err := kit.RequireID(gopay.Transaction{}); !errors.Is(err, gopay.ErrMissingData) {
 		t.Errorf("RequireID of a transaction without an id: %v, want ErrMissingData", err)
+	}
+}
+
+func TestTehranHasNoDaylightSavingTime(t *testing.T) {
+	for _, month := range []time.Month{time.January, time.July} {
+		if _, offset := time.Date(2026, month, 1, 0, 0, 0, 0, kit.Tehran).Zone(); offset != 3*3600+1800 {
+			t.Errorf("offset in %s = %d, want 3:30", month, offset)
+		}
 	}
 }
