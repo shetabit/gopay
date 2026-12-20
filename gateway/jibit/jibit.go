@@ -3,7 +3,6 @@
 package jibit
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -204,9 +203,7 @@ func (g *Gateway) purchaseOf(ctx context.Context, id string) (*purchase, error) 
 	for _, raw := range a.Elements {
 		var p purchase
 		if json.Unmarshal(raw, &p) == nil && p.PurchaseID.String() == id {
-			d := json.NewDecoder(bytes.NewReader(raw))
-			d.UseNumber()
-			if err := d.Decode(&p.fields); err != nil {
+			if err := kit.Decode(raw, &p.fields); err != nil {
 				return nil, err
 			}
 			return &p, nil

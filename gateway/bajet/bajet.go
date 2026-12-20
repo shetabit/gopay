@@ -3,7 +3,6 @@
 package bajet
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -287,9 +286,7 @@ func result(operation string, resp *httpx.Response, v any) (map[string]any, erro
 		}
 	}
 	var fields map[string]any
-	d := json.NewDecoder(bytes.NewReader(a.Result))
-	d.UseNumber()
-	if err := d.Decode(&fields); err != nil || fields == nil {
+	if err := kit.Decode(a.Result, &fields); err != nil || fields == nil {
 		return nil, resp.Unexpected(errors.New("the answer has no result"))
 	}
 	if err := json.Unmarshal(a.Result, v); err != nil {

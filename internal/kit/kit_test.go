@@ -331,3 +331,17 @@ func TestItems(t *testing.T) {
 		}
 	}
 }
+
+func TestDecodeKeepsTheNumbers(t *testing.T) {
+	var fields map[string]any
+	if err := kit.Decode([]byte(`{"id":12345678901234567890,"amount":10.5}`), &fields); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := kit.Details(fields); got["id"] != "12345678901234567890" || got["amount"] != "10.5" {
+		t.Errorf("details = %v", got)
+	}
+	if err := kit.Decode([]byte(`{`), &fields); err == nil {
+		t.Error("Decode of bad JSON: no error")
+	}
+}

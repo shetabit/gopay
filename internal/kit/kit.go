@@ -345,3 +345,11 @@ func Items(inv gopay.Invoice) ([]gopay.Item, error) {
 	}
 	return items, nil
 }
+
+// Decode decodes the JSON data into v, with its numbers as json.Number, so
+// that large ids keep all their digits.
+func Decode(data []byte, v any) error {
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.UseNumber()
+	return d.Decode(v)
+}

@@ -126,7 +126,7 @@ func (g *Gateway) call(ctx context.Context, method, path string, query url.Value
 		return nil, err
 	}
 	var fields map[string]any
-	if !resp.OK() || !a.Successful || json.Unmarshal(a.Response, &fields) != nil || fields == nil {
+	if !resp.OK() || !a.Successful || kit.Decode(a.Response, &fields) != nil || fields == nil {
 		message := cmp.Or(a.Error.Message, a.ErrorData.Message, failure)
 		return nil, &kit.Refusal{Code: cmp.Or(a.ErrorData.ErrorCode.String(), strconv.Itoa(resp.Status)), Message: message}
 	}
