@@ -5,12 +5,15 @@ package gatewaytest
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"sync"
 	"testing"
+
+	"github.com/shetabit/gopay"
 )
 
 // Server is a fake gateway. It fails the test on a request it has no answer
@@ -33,6 +36,29 @@ func NewServer(t testing.TB) *Server {
 	s.URL = server.URL
 	return s
 }
+
+// urlHeader carries the URL a request of Client was sent to.
+const urlHeader = "X-Gatewaytest-Url"
+
+// Client returns an HTTP client that sends the requests of any URL to the
+// server, with the host of the URL, which the patterns of Handle can match.
+func (s *Server) Client() *http.Client {
+	target, err := url.Parse(s.URL)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return &http.Client{Transport: roundTripper(func(r *http.Request) (*http.Response, error) {
+		r = r.Clone(r.Context())
+		r.Header.Set(urlHeader, r.URL.String())
+		r.Host = r.URL.Host
+		r.URL.Scheme, r.URL.Host = target.Scheme, target.Host
+		return http.DefaultTransport.RoundTrip(r)
+	})}
+}
+
+type roundTripper func(*http.Request) (*http.Response, error)
+
+func (f roundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 // Handle answers the requests that match pattern with h. The pattern is one
 // of http.ServeMux, such as "POST /pay".
@@ -99,9 +125,15 @@ func (s *Server) Request(i int) *Request {
 func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	r.Body = io.NopCloser(bytes.NewReader(body))
+	header := r.Header.Clone()
+	requested := header.Get(urlHeader)
+	header.Del(urlHeader)
+	if requested == "" {
+		requested = s.URL + r.URL.RequestURI()
+	}
 	s.mu.Lock()
 	s.requests = append(s.requests, &Request{
-		Method: r.Method, Path: r.URL.Path, RawQuery: r.URL.RawQuery, Header: r.Header.Clone(), Body: body,
+		Method: r.Method, URL: requested, Path: r.URL.Path, RawQuery: r.URL.RawQuery, Header: header, Body: body,
 	})
 	s.mu.Unlock()
 	if _, pattern := s.mux.Handler(r); pattern == "" {
@@ -115,6 +147,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 // Request is a request the server got.
 type Request struct {
 	Method   string
+	URL      string // the URL requested, with the host the client asked for
 	Path     string
 	RawQuery string
 	Header   http.Header
@@ -146,4 +179,15 @@ func (r *Request) Form(t testing.TB) url.Values {
 		t.Fatalf("gatewaytest: the body of %s %s is not a form: %v", r.Method, r.Path, err)
 	}
 	return form
+}
+
+// Error returns err as the *gopay.Error of op of the gateway, and fails the
+// test now if it is not one.
+func Error(t testing.TB, err error, gateway string, op gopay.Op) *gopay.Error {
+	t.Helper()
+	var gatewayErr *gopay.Error
+	if !errors.As(err, &gatewayErr) || gatewayErr.Gateway != gateway || gatewayErr.Op != op {
+		t.Fatalf("error = %v, want a %s error of %s", err, op, gateway)
+	}
+	return gatewayErr
 }

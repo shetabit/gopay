@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/shetabit/gopay"
 	"github.com/shetabit/gopay/internal/gatewaytest"
 )
 
@@ -127,4 +128,40 @@ func read(t *testing.T, resp *http.Response) string {
 		t.Fatal(err)
 	}
 	return string(data)
+}
+
+func TestClientSendsTheRequestsOfAnyHostToTheServer(t *testing.T) {
+	server := gatewaytest.NewServer(t)
+	server.JSON("POST api.gateway.test/pay", http.StatusOK, `{"host":"api"}`)
+	server.JSON("POST /pay", http.StatusOK, `{"host":"any"}`)
+
+	for host, want := range map[string]string{"api.gateway.test": `{"host":"api"}`, "other.test": `{"host":"any"}`} {
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodPost,
+			"https://"+host+"/pay?x=1", strings.NewReader("{}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := read(t, resp); got != want {
+			t.Errorf("%s answered %s, want %s", host, got, want)
+		}
+	}
+
+	if got := server.Request(0).URL; got != "https://api.gateway.test/pay?x=1" {
+		t.Errorf("recorded URL = %q, want the one requested", got)
+	}
+	if server.Request(0).Header.Get("X-Gatewaytest-Url") != "" {
+		t.Error("the recorded header has the URL of the client")
+	}
+}
+
+func TestErrorReturnsTheErrorOfTheGateway(t *testing.T) {
+	want := &gopay.Error{Gateway: "zarinpal", Op: gopay.OpVerify, Code: "-54"}
+
+	if got := gatewaytest.Error(t, fmt.Errorf("wrapped: %w", want), "zarinpal", gopay.OpVerify); got != want {
+		t.Errorf("Error = %v, want %v", got, want)
+	}
 }
