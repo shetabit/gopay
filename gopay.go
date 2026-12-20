@@ -18,6 +18,10 @@ type Gateway interface {
 	// Verify confirms that the payer paid the transaction, once the gateway
 	// sent them back to the callback URL. params are the parameters of that
 	// request: see [CallbackParams].
+	//
+	// Verify fails with an error that wraps ErrAlreadyVerified for a payment
+	// it verified before, and then returns the receipt of the payment as
+	// well, if the gateway told what it needs.
 	Verify(ctx context.Context, tx Transaction, params url.Values) (*Receipt, error)
 }
 
