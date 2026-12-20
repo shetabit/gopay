@@ -1,0 +1,288 @@
+package snapppay_test
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"net/http"
+	"net/url"
+	"reflect"
+	"testing"
+
+	"github.com/shetabit/gopay"
+	"github.com/shetabit/gopay/gateway/snapppay"
+	"github.com/shetabit/gopay/internal/gatewaytest"
+)
+
+const (
+	host        = "fms-gateway-staging.apps.public.teh-1.snappcloud.io"
+	oauthURL    = "POST " + host + "/api/online/v1/oauth/token"
+	tokenURL    = "POST " + host + "/api/online/payment/v1/token"
+	verifyURL   = "POST " + host + "/api/online/payment/v1/verify"
+	statusURL   = "GET " + host + "/api/online/payment/v1/status"
+	eligibleURL = "GET " + host + "/api/online/offer/v1/eligible"
+)
+
+func newGateway(t *testing.T) (*snapppay.Gateway, *gatewaytest.Server) {
+	t.Helper()
+	server := gatewaytest.NewServer(t)
+	server.JSON(oauthURL, http.StatusOK, `{"access_token":"AT1","token_type":"Bearer","expires_in":3600}`)
+	g, err := snapppay.New(snapppay.Config{
+		ClientID: "C1", ClientSecret: "S1", Username: "U1", Password: "P1",
+		CallbackURL: "https://shop.test/back", HTTPClient: server.Client(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g, server
+}
+
+func TestNewNeedsTheCredentials(t *testing.T) {
+	if _, err := snapppay.New(snapppay.Config{ClientID: "C1", ClientSecret: "S1"}); err == nil {
+		t.Error("New without a username and a password: no error")
+	}
+}
+
+var invoice = gopay.Invoice{
+	Amount: gopay.Tomans(9000), OrderID: "42", Payer: gopay.Payer{Mobile: "09121234567"},
+	Items: []gopay.Item{
+		{ID: "B1", Name: "a book", Category: "books", Quantity: 2, Price: gopay.Tomans(4000)},
+		{Name: "a pen", Category: "stationery", Price: gopay.Tomans(2000)},
+	},
+	Options: []gopay.Option{snapppay.Cart{
+		Shipping: gopay.Tomans(500), Tax: gopay.Tomans(500), Discount: gopay.Tomans(1000),
+		Commissions: map[string]int{"B1": 101},
+	}},
+}
+
+func TestPurchase(t *testing.T) {
+	g, server := newGateway(t)
+	server.JSON(tokenURL, http.StatusOK, `{"successful":true,"response":{"paymentToken":"PT1",
+		"paymentPageUrl":"https://payment.snapppay.ir/pay?token=PT1"}}`)
+
+	checkout, err := g.Purchase(context.Background(), invoice)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := gopay.Transaction{Gateway: snapppay.Name, ID: "PT1", OrderID: "42", Amount: gopay.Tomans(9000)}
+	if checkout.Transaction != want {
+		t.Errorf("transaction = %+v, want %+v", checkout.Transaction, want)
+	}
+	if r := checkout.Redirect; r.Method != http.MethodGet || r.URL != "https://payment.snapppay.ir/pay?token=PT1" || r.Fields != nil {
+		t.Errorf("redirect = %+v", r)
+	}
+	oauth := server.Request(0)
+	wantForm := url.Values{"grant_type": {"password"}, "scope": {"online-merchant"}, "username": {"U1"}, "password": {"P1"}}
+	if form := oauth.Form(t); !reflect.DeepEqual(form, wantForm) || oauth.Header.Get("Authorization") != "Basic "+base64.StdEncoding.EncodeToString([]byte("C1:S1")) {
+		t.Errorf("oauth = %v with %q", form, oauth.Header.Get("Authorization"))
+	}
+	request := server.Request(1)
+	wantBody := map[string]any{
+		"amount": float64(90000), "mobile": "+989121234567", "transactionId": "42", "returnURL": "https://shop.test/back",
+		"paymentMethodTypeDto": "INSTALLMENT", "discountAmount": float64(10000),
+		"cartList": []any{map[string]any{
+			"cartId": "42", "totalAmount": float64(100000), "shippingAmount": float64(5000), "taxAmount": float64(5000),
+			"isShipmentIncluded": false, "isTaxIncluded": false,
+			"cartItems": []any{
+				map[string]any{"id": "B1", "name": "a book", "category": "books", "count": float64(2), "amount": float64(40000), "commissionType": float64(101)},
+				map[string]any{"id": "2", "name": "a pen", "category": "stationery", "count": float64(1), "amount": float64(20000)},
+			},
+		}},
+	}
+	if body := request.JSON(t); !reflect.DeepEqual(body, wantBody) || request.Header.Get("Authorization") != "Bearer AT1" {
+		t.Errorf("request = %v with %q\nwant %v", body, request.Header.Get("Authorization"), wantBody)
+	}
+}
+
+func TestPurchaseNeedsItems(t *testing.T) {
+	g, server := newGateway(t)
+
+	_, err := g.Purchase(context.Background(), gopay.Invoice{Amount: gopay.Tomans(9000)})
+
+	if !errors.Is(err, gopay.ErrMissingData) || len(server.Requests()) != 0 {
+		t.Errorf("error = %v, want ErrMissingData without a request", err)
+	}
+}
+
+func TestPurchaseFails(t *testing.T) {
+	g, server := newGateway(t)
+	server.JSON(tokenURL, http.StatusOK, `{"successful":false,"errorData":{"errorCode":1002,"message":"the amount is not valid"}}`)
+
+	_, err := g.Purchase(context.Background(), invoice)
+
+	if e := gatewaytest.Error(t, err, snapppay.Name, gopay.OpPurchase); e.Code != "1002" || e.Message != "the amount is not valid" {
+		t.Errorf("error = %#v", e)
+	}
+}
+
+func TestTheTokenIsKeptAndRenewed(t *testing.T) {
+	g, server := newGateway(t)
+	server.Sequence(statusURL,
+		gatewaytest.Answer{Status: http.StatusOK, Body: `{"successful":true,"response":{"status":"PENDING"}}`},
+		gatewaytest.Answer{Status: http.StatusUnauthorized, Body: `{}`},
+		gatewaytest.Answer{Status: http.StatusOK, Body: `{"successful":true,"response":{"status":"VERIFY"}}`},
+	)
+
+	for range 2 {
+		if _, err := g.Inquire(context.Background(), tx); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var logins int
+	for _, r := range server.Requests() {
+		if r.Path == "/api/online/v1/oauth/token" {
+			logins++
+		}
+	}
+	if logins != 2 {
+		t.Errorf("logins = %d, want one, and one more after the 401", logins)
+	}
+}
+
+var tx = gopay.Transaction{Gateway: snapppay.Name, ID: "PT1", OrderID: "42", Amount: gopay.Tomans(9000)}
+
+func TestVerify(t *testing.T) {
+	g, server := newGateway(t)
+	server.JSON(verifyURL, http.StatusOK, `{"successful":true,"response":{"transactionId":"T9"}}`)
+
+	receipt, err := g.Verify(context.Background(), tx, url.Values{"state": {"OK"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if receipt.ReferenceID != "T9" || receipt.Details["transactionId"] != "T9" {
+		t.Errorf("receipt = %+v", receipt)
+	}
+	if body := server.Request(1).JSON(t); !reflect.DeepEqual(body, map[string]any{"paymentToken": "PT1"}) {
+		t.Errorf("request = %v", body)
+	}
+}
+
+func TestVerifyFails(t *testing.T) {
+	g, server := newGateway(t)
+	if _, err := g.Verify(context.Background(), tx, url.Values{"state": {"FAILED"}}); !errors.Is(err, gopay.ErrNotPaid) {
+		t.Errorf("verify of a failed payment: error %v, want ErrNotPaid", err)
+	}
+
+	server.JSON(verifyURL, http.StatusOK, `{"successful":false,"errorData":{"errorCode":1010,"message":"not verified"}}`)
+	_, err := g.Verify(context.Background(), tx, nil)
+	if e := gatewaytest.Error(t, err, snapppay.Name, gopay.OpVerify); e.Message != "not verified" {
+		t.Errorf("error = %#v", e)
+	}
+}
+
+func TestVerifyAsksTheStatusWhenTheGatewayDoesNotAnswer(t *testing.T) {
+	for status, want := range map[string]error{"VERIFY": nil, "PENDING": gopay.ErrPending} {
+		g, server := newGateway(t)
+		server.Handle(verifyURL, func(w http.ResponseWriter, r *http.Request) {
+			panic(http.ErrAbortHandler) // drops the connection
+		})
+		server.JSON(statusURL, http.StatusOK, `{"successful":true,"response":{"status":"`+status+`","transactionId":"T9"}}`)
+
+		receipt, err := g.Verify(context.Background(), tx, nil)
+
+		if !errors.Is(err, want) || want == nil && (receipt == nil || receipt.ReferenceID != "T9") {
+			t.Errorf("verify of a payment of the status %s = %+v, %v; want %v", status, receipt, err, want)
+		}
+	}
+}
+
+func TestInquire(t *testing.T) {
+	for status, want := range map[string]gopay.Status{
+		"PENDING": gopay.StatusPending, "VERIFY": gopay.StatusVerified, "SETTLE": gopay.StatusSettled,
+		"REVERT": gopay.StatusRefunded, "CANCEL": gopay.StatusCanceled, "OTHER": gopay.StatusUnknown,
+	} {
+		g, server := newGateway(t)
+		server.JSON(statusURL, http.StatusOK, `{"successful":true,"response":{"status":"`+status+`"}}`)
+
+		inquiry, err := g.Inquire(context.Background(), tx)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if inquiry.Status != want || server.Request(1).Query().Get("paymentToken") != "PT1" {
+			t.Errorf("inquiry of %s = %+v, want %s", status, inquiry, want)
+		}
+	}
+}
+
+func TestCheckEligibility(t *testing.T) {
+	g, server := newGateway(t)
+	server.JSON(eligibleURL, http.StatusOK, `{"successful":true,"response":{"eligible":true,
+		"titleMessage":"pay in four","description":"no interest"}}`)
+
+	eligibility, err := g.CheckEligibility(context.Background(), gopay.Invoice{Amount: gopay.Tomans(9000)})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := gopay.Eligibility{Gateway: snapppay.Name, Eligible: true, Title: "pay in four", Description: "no interest"}
+	if eligibility.Gateway != want.Gateway || eligibility.Eligible != want.Eligible || eligibility.Title != want.Title || eligibility.Description != want.Description {
+		t.Errorf("eligibility = %+v", eligibility)
+	}
+	if got := server.Request(1).Query().Get("amount"); got != "90000" {
+		t.Errorf("amount = %s", got)
+	}
+}
+
+func TestFollowUps(t *testing.T) {
+	type call func(*snapppay.Gateway) (*gopay.Receipt, error)
+	tests := map[string]call{
+		"settle": func(g *snapppay.Gateway) (*gopay.Receipt, error) { return g.Settle(context.Background(), tx) },
+		"cancel": func(g *snapppay.Gateway) (*gopay.Receipt, error) { return g.Cancel(context.Background(), tx) },
+		"revert": func(g *snapppay.Gateway) (*gopay.Receipt, error) { return g.Refund(context.Background(), tx) },
+	}
+	for path, f := range tests {
+		t.Run(path, func(t *testing.T) {
+			g, server := newGateway(t)
+			server.JSON("POST "+host+"/api/online/payment/v1/"+path, http.StatusOK,
+				`{"successful":true,"response":{"transactionId":"T9"}}`)
+
+			receipt, err := f(g)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if receipt.ReferenceID != "T9" || receipt.ID != "PT1" {
+				t.Errorf("receipt = %+v", receipt)
+			}
+			if body := server.Request(1).JSON(t); !reflect.DeepEqual(body, map[string]any{"paymentToken": "PT1"}) {
+				t.Errorf("request = %v", body)
+			}
+		})
+	}
+}
+
+func TestUpdate(t *testing.T) {
+	g, server := newGateway(t)
+	server.JSON("POST "+host+"/api/online/payment/v1/update", http.StatusOK, `{"successful":true,"response":{"transactionId":"T9"}}`)
+	smaller := invoice
+	smaller.Amount = gopay.Tomans(5000)
+	smaller.Items = invoice.Items[:1]
+	smaller.Options = nil
+
+	receipt, err := g.Update(context.Background(), tx, smaller)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if receipt.Amount != gopay.Tomans(5000) || receipt.ID != "PT1" {
+		t.Errorf("receipt = %+v, want the new amount", receipt)
+	}
+	body := server.Request(1).JSON(t)
+	if body["paymentToken"] != "PT1" || body["amount"] != float64(50000) || len(body["cartList"].([]any)) != 1 {
+		t.Errorf("request = %v", body)
+	}
+}
+
+var (
+	_ gopay.Gateway            = (*snapppay.Gateway)(nil)
+	_ gopay.Inquirer           = (*snapppay.Gateway)(nil)
+	_ gopay.EligibilityChecker = (*snapppay.Gateway)(nil)
+	_ gopay.Settler            = (*snapppay.Gateway)(nil)
+	_ gopay.Canceler           = (*snapppay.Gateway)(nil)
+	_ gopay.Refunder           = (*snapppay.Gateway)(nil)
+	_ gopay.Updater            = (*snapppay.Gateway)(nil)
+)
