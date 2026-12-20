@@ -250,3 +250,32 @@ func (t *Text) UnmarshalJSON(data []byte) error {
 func (t Text) String() string {
 	return string(t)
 }
+
+// Card returns the card the payer must pay with, for the gateways that
+// restrict a payment to one card: none if the payer has no cards.
+func Card(inv gopay.Invoice) (string, error) {
+	switch len(inv.Payer.Cards) {
+	case 0:
+		return "", nil
+	case 1:
+		return inv.Payer.Cards[0], nil
+	}
+	return "", fmt.Errorf("%w: the gateway restricts a payment to one card", gopay.ErrUnsupportedOption)
+}
+
+// SameID fails with gopay.ErrMismatch if the callback params have the
+// parameter name with another value than id.
+func SameID(params url.Values, name, id string) error {
+	if got := params.Get(name); got != "" && got != id {
+		return &Refusal{Message: "the callback is of another payment", Err: gopay.ErrMismatch}
+	}
+	return nil
+}
+
+// RequireID fails with gopay.ErrMissingData if the transaction has no id.
+func RequireID(tx gopay.Transaction) error {
+	if tx.ID == "" {
+		return fmt.Errorf("%w: the transaction has no id", gopay.ErrMissingData)
+	}
+	return nil
+}

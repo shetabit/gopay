@@ -242,3 +242,38 @@ func TestRandomNumber(t *testing.T) {
 		}
 	}
 }
+
+func TestCard(t *testing.T) {
+	for _, cards := range [][]string{nil, {"6037991234567890"}} {
+		got, err := kit.Card(gopay.Invoice{Payer: gopay.Payer{Cards: cards}})
+		if err != nil || len(cards) == 1 && got != cards[0] || len(cards) == 0 && got != "" {
+			t.Errorf("Card of %v = %q, %v", cards, got, err)
+		}
+	}
+	_, err := kit.Card(gopay.Invoice{Payer: gopay.Payer{Cards: []string{"6037991234567890", "6104331234567890"}}})
+	if !errors.Is(err, gopay.ErrUnsupportedOption) {
+		t.Errorf("Card of two cards: error %v, want ErrUnsupportedOption", err)
+	}
+}
+
+func TestSameID(t *testing.T) {
+	params := url.Values{"token": {"T1"}}
+	if err := kit.SameID(params, "token", "T1"); err != nil {
+		t.Errorf("SameID of the same id: %v", err)
+	}
+	if err := kit.SameID(params, "authority", "T2"); err != nil {
+		t.Errorf("SameID of a callback without the id: %v", err)
+	}
+	if err := kit.SameID(params, "token", "T2"); !errors.Is(err, gopay.ErrMismatch) {
+		t.Errorf("SameID of another id: error %v, want ErrMismatch", err)
+	}
+}
+
+func TestRequireID(t *testing.T) {
+	if err := kit.RequireID(gopay.Transaction{ID: "T1"}); err != nil {
+		t.Errorf("RequireID of a transaction with an id: %v", err)
+	}
+	if err := kit.RequireID(gopay.Transaction{}); !errors.Is(err, gopay.ErrMissingData) {
+		t.Errorf("RequireID of a transaction without an id: %v, want ErrMissingData", err)
+	}
+}
