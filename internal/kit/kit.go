@@ -320,3 +320,28 @@ func Messages(raw json.RawMessage) string {
 	collect(value)
 	return strings.Join(messages, ", ")
 }
+
+// Items returns the items of the invoice, with the quantity 1 for those
+// without one. It fails with gopay.ErrInvalidAmount unless the items are in
+// the currency of the invoice and add up to its amount.
+func Items(inv gopay.Invoice) ([]gopay.Item, error) {
+	if len(inv.Items) == 0 {
+		return nil, nil
+	}
+	items := make([]gopay.Item, len(inv.Items))
+	var total int64
+	for i, item := range inv.Items {
+		if item.Quantity == 0 {
+			item.Quantity = 1
+		}
+		if item.Quantity < 0 || item.Price.Value <= 0 || item.Price.Currency != inv.Amount.Currency {
+			return nil, fmt.Errorf("%w: the item %q", gopay.ErrInvalidAmount, item.Name)
+		}
+		total += item.Price.Value * int64(item.Quantity)
+		items[i] = item
+	}
+	if total != inv.Amount.Value {
+		return nil, fmt.Errorf("%w: the items add up to %d, not to the amount of the invoice", gopay.ErrInvalidAmount, total)
+	}
+	return items, nil
+}

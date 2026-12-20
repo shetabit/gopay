@@ -303,3 +303,31 @@ func TestMessages(t *testing.T) {
 		}
 	}
 }
+
+func TestItems(t *testing.T) {
+	usd := func(v int64) gopay.Money { return gopay.Money{Value: v, Currency: gopay.USD} }
+	inv := gopay.Invoice{Amount: usd(2550), Items: []gopay.Item{
+		{Name: "a book", Quantity: 2, Price: usd(1000)},
+		{Name: "a pen", Price: usd(550)},
+	}}
+
+	items, err := kit.Items(inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 2 || items[0].Quantity != 2 || items[1].Quantity != 1 {
+		t.Errorf("Items = %+v, want the quantity 1 for the item without one", items)
+	}
+	if items, err := kit.Items(gopay.Invoice{Amount: usd(2550)}); items != nil || err != nil {
+		t.Errorf("Items of an invoice without items = %v, %v", items, err)
+	}
+	for _, bad := range [][]gopay.Item{
+		{{Name: "a book", Price: usd(1000)}},
+		{{Name: "a book", Price: gopay.Money{Value: 2550, Currency: gopay.EUR}}},
+		{{Name: "a book", Quantity: -1, Price: usd(-2550)}},
+	} {
+		if _, err := kit.Items(gopay.Invoice{Amount: usd(2550), Items: bad}); !errors.Is(err, gopay.ErrInvalidAmount) {
+			t.Errorf("Items of %+v: error %v, want ErrInvalidAmount", bad, err)
+		}
+	}
+}
