@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 
 	"github.com/shetabit/gopay"
 	"github.com/shetabit/gopay/internal/httpx"
@@ -63,12 +62,7 @@ type answer struct {
 // refusal returns the refusal in the answer, if it has one.
 func (a *answer) refusal() *kit.Refusal {
 	for _, raw := range []json.RawMessage{a.Error, a.Errors} {
-		var messages []string
-		if json.Unmarshal(raw, &messages) == nil && len(messages) > 0 {
-			return &kit.Refusal{Message: strings.Join(messages, ", ")}
-		}
-		var message string
-		if json.Unmarshal(raw, &message) == nil && message != "" {
+		if message := kit.Messages(raw); message != "" {
 			return &kit.Refusal{Message: message}
 		}
 	}

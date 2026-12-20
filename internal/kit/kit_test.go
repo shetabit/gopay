@@ -286,3 +286,20 @@ func TestTehranHasNoDaylightSavingTime(t *testing.T) {
 		}
 	}
 }
+
+func TestMessages(t *testing.T) {
+	tests := map[string]string{
+		`"token is not valid"`:                        "token is not valid",
+		`["amount is too low","api key is wrong"]`:    "amount is too low, api key is wrong",
+		`{"mobile":["is wrong"],"amount":["is low"]}`: "is low, is wrong",
+		`{"message":"no access"}`:                     "no access",
+		`[{"code":-11}]`:                              "",
+		`null`:                                        "",
+		``:                                            "",
+	}
+	for raw, want := range tests {
+		if got := kit.Messages(json.RawMessage(raw)); got != want {
+			t.Errorf("Messages(%s) = %q, want %q", raw, got, want)
+		}
+	}
+}

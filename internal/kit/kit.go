@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"net/url"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -284,3 +285,38 @@ func RequireID(tx gopay.Transaction) error {
 // Tehran is the time zone of Iran, which has had no daylight saving time
 // since 2022. It needs no time zone database.
 var Tehran = time.FixedZone("Asia/Tehran", 3*3600+1800)
+
+// Messages returns the text of the messages in raw, joined with commas: a
+// string, or the strings in an array or in the values of an object, such as
+// the errors of a validation.
+func Messages(raw json.RawMessage) string {
+	var value any
+	if json.Unmarshal(raw, &value) != nil {
+		return ""
+	}
+	var messages []string
+	var collect func(v any)
+	collect = func(v any) {
+		switch v := v.(type) {
+		case string:
+			if v != "" {
+				messages = append(messages, v)
+			}
+		case []any:
+			for _, item := range v {
+				collect(item)
+			}
+		case map[string]any:
+			keys := make([]string, 0, len(v))
+			for key := range v {
+				keys = append(keys, key)
+			}
+			sort.Strings(keys)
+			for _, key := range keys {
+				collect(v[key])
+			}
+		}
+	}
+	collect(value)
+	return strings.Join(messages, ", ")
+}
