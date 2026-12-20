@@ -25,11 +25,42 @@ func OrderID(inv gopay.Invoice) string {
 	if inv.OrderID != "" {
 		return inv.OrderID
 	}
-	n, err := rand.Int(rand.Reader, big.NewInt(9e14))
+	return RandomNumber(15)
+}
+
+// RandomNumber returns a random number of the digits given, up to 18.
+func RandomNumber(digits int) string {
+	low := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(digits-1)), nil)
+	n, err := rand.Int(rand.Reader, new(big.Int).Mul(low, big.NewInt(9)))
 	if err != nil {
 		panic(err) // crypto/rand does not fail
 	}
-	return strconv.FormatInt(1e14+n.Int64(), 10)
+	return n.Add(n, low).String()
+}
+
+// Positive fails with gopay.ErrInvalidAmount for an amount that is not more
+// than zero.
+func Positive(m gopay.Money) error {
+	if m.Value <= 0 {
+		return fmt.Errorf("%w: %v is not more than zero", gopay.ErrInvalidAmount, m)
+	}
+	return nil
+}
+
+// Rials returns an amount of more than zero in rials.
+func Rials(m gopay.Money) (int64, error) {
+	if err := Positive(m); err != nil {
+		return 0, err
+	}
+	return m.Rials()
+}
+
+// Tomans returns an amount of more than zero in tomans.
+func Tomans(m gopay.Money) (int64, error) {
+	if err := Positive(m); err != nil {
+		return 0, err
+	}
+	return m.Tomans()
 }
 
 var plainNumber = regexp.MustCompile(`^[1-9][0-9]{0,17}$`)

@@ -208,3 +208,37 @@ func TestTextReadsAnyJSONScalar(t *testing.T) {
 		t.Errorf("Text values = %q, want %q", got, want)
 	}
 }
+
+func TestAmountChecks(t *testing.T) {
+	if got, err := kit.Rials(gopay.Tomans(10)); err != nil || got != 100 {
+		t.Errorf("Rials(10 tomans) = %d, %v", got, err)
+	}
+	if got, err := kit.Tomans(gopay.Rials(100)); err != nil || got != 10 {
+		t.Errorf("Tomans(100 rials) = %d, %v", got, err)
+	}
+	for _, m := range []gopay.Money{gopay.Rials(0), gopay.Rials(-10), {Value: 100, Currency: gopay.USD}} {
+		if _, err := kit.Rials(m); !errors.Is(err, gopay.ErrInvalidAmount) {
+			t.Errorf("Rials(%v): error %v, want ErrInvalidAmount", m, err)
+		}
+		if _, err := kit.Tomans(m); !errors.Is(err, gopay.ErrInvalidAmount) {
+			t.Errorf("Tomans(%v): error %v, want ErrInvalidAmount", m, err)
+		}
+	}
+	if _, err := kit.Tomans(gopay.Rials(15)); !errors.Is(err, gopay.ErrInvalidAmount) {
+		t.Errorf("Tomans(15 rials): error %v, want ErrInvalidAmount", err)
+	}
+	if err := kit.Positive(gopay.Money{Value: 1, Currency: gopay.USD}); err != nil {
+		t.Errorf("Positive(1 cent) = %v", err)
+	}
+	if err := kit.Positive(gopay.Money{Currency: gopay.USD}); !errors.Is(err, gopay.ErrInvalidAmount) {
+		t.Errorf("Positive(0) = %v, want ErrInvalidAmount", err)
+	}
+}
+
+func TestRandomNumber(t *testing.T) {
+	for range 50 {
+		if got := kit.RandomNumber(7); !regexp.MustCompile(`^[1-9][0-9]{6}$`).MatchString(got) {
+			t.Fatalf("RandomNumber(7) = %q", got)
+		}
+	}
+}
