@@ -1,0 +1,210 @@
+package kit_test
+
+import (
+	"encoding/json"
+	"errors"
+	"net/url"
+	"reflect"
+	"regexp"
+	"testing"
+
+	"github.com/shetabit/gopay"
+	"github.com/shetabit/gopay/internal/kit"
+)
+
+func TestOrderIDKeepsTheIDOfTheInvoice(t *testing.T) {
+	if got := kit.OrderID(gopay.Invoice{OrderID: "order-42"}); got != "order-42" {
+		t.Errorf("OrderID = %q, want order-42", got)
+	}
+}
+
+func TestOrderIDMakesARandomNumberForInvoicesWithoutOne(t *testing.T) {
+	first, second := kit.OrderID(gopay.Invoice{}), kit.OrderID(gopay.Invoice{})
+
+	for _, id := range []string{first, second} {
+		if !regexp.MustCompile(`^[1-9][0-9]{14}$`).MatchString(id) {
+			t.Errorf("OrderID = %q, want a number of 15 digits", id)
+		}
+	}
+	if first == second {
+		t.Errorf("OrderID made %q twice", first)
+	}
+}
+
+func TestNumericID(t *testing.T) {
+	tests := []struct {
+		id   string
+		want int64
+	}{
+		{"42", 42},
+		{"123456789012345678", 123456789012345678},
+		// The others get the number multipay derives from them.
+		{"abc", 182156265856254},
+		{"1f0e9d2c-0b8a-4c63-9e71-5d4c3b2a1908", 665037565355532},
+		{"0123", 588714226636704},
+	}
+	for _, tt := range tests {
+		if got := kit.NumericID(tt.id); got != tt.want {
+			t.Errorf("NumericID(%q) = %d, want %d", tt.id, got, tt.want)
+		}
+	}
+}
+
+func TestCallbackURL(t *testing.T) {
+	got, err := kit.CallbackURL(gopay.Invoice{CallbackURL: "https://shop.test/order/42"}, "https://shop.test/back")
+	if err != nil || got != "https://shop.test/order/42" {
+		t.Errorf("CallbackURL of the invoice = %q, %v", got, err)
+	}
+
+	got, err = kit.CallbackURL(gopay.Invoice{}, "https://shop.test/back")
+	if err != nil || got != "https://shop.test/back" {
+		t.Errorf("CallbackURL of the config = %q, %v", got, err)
+	}
+
+	if _, err := kit.CallbackURL(gopay.Invoice{}, ""); !errors.Is(err, gopay.ErrMissingData) {
+		t.Errorf("CallbackURL without one: error %v, want ErrMissingData", err)
+	}
+}
+
+func TestDescription(t *testing.T) {
+	if got := kit.Description(gopay.Invoice{Description: "order 42"}, "a payment"); got != "order 42" {
+		t.Errorf("Description = %q, want the invoice's", got)
+	}
+	if got := kit.Description(gopay.Invoice{}, "a payment"); got != "a payment" {
+		t.Errorf("Description = %q, want the fallback", got)
+	}
+}
+
+type option struct{ gateway string }
+
+func (o option) Gateway() string { return o.gateway }
+
+func TestNoOptions(t *testing.T) {
+	if err := kit.NoOptions(gopay.Invoice{}); err != nil {
+		t.Errorf("NoOptions of an invoice without options: %v", err)
+	}
+	err := kit.NoOptions(gopay.Invoice{Options: []gopay.Option{option{"zarinpal"}}})
+	if !errors.Is(err, gopay.ErrUnsupportedOption) {
+		t.Errorf("NoOptions: error %v, want ErrUnsupportedOption", err)
+	}
+}
+
+func TestUnsupportedOptionNamesTheOption(t *testing.T) {
+	err := kit.UnsupportedOption(option{"zarinpal"})
+
+	if !errors.Is(err, gopay.ErrUnsupportedOption) {
+		t.Errorf("error %v, want ErrUnsupportedOption", err)
+	}
+	if got, want := err.Error(), "gopay: unsupported invoice option: kit_test.option of zarinpal"; got != want {
+		t.Errorf("Error() = %q, want %q", got, want)
+	}
+}
+
+func TestWrap(t *testing.T) {
+	if err := kit.Wrap("sep", gopay.OpVerify, nil); err != nil {
+		t.Errorf("Wrap(nil) = %v, want nil", err)
+	}
+
+	cause := errors.New("connection reset")
+	var gatewayErr *gopay.Error
+	if !errors.As(kit.Wrap("sep", gopay.OpVerify, cause), &gatewayErr) ||
+		*gatewayErr != (gopay.Error{Gateway: "sep", Op: gopay.OpVerify, Err: cause}) {
+		t.Errorf("Wrap of a plain error = %#v", gatewayErr)
+	}
+
+	refusal := &kit.Refusal{Code: "-1", Message: "رد شد", Err: gopay.ErrNotPaid}
+	if !errors.As(kit.Wrap("sep", gopay.OpVerify, refusal), &gatewayErr) ||
+		*gatewayErr != (gopay.Error{
+			Gateway: "sep", Op: gopay.OpVerify, Code: "-1", Message: "رد شد", Err: gopay.ErrNotPaid,
+		}) {
+		t.Errorf("Wrap of a refusal = %#v", gatewayErr)
+	}
+
+	already := &gopay.Error{Gateway: "sep", Op: gopay.OpInquire}
+	if err := kit.Wrap("sep", gopay.OpVerify, already); err != already {
+		t.Errorf("Wrap of a gateway error = %v, want it unchanged", err)
+	}
+}
+
+func TestRefusalIsAnError(t *testing.T) {
+	refusal := &kit.Refusal{Code: "-1", Message: "رد شد", Err: gopay.ErrNotPaid}
+
+	if got, want := refusal.Error(), "رد شد (code -1): gopay: payment not paid"; got != want {
+		t.Errorf("Error() = %q, want %q", got, want)
+	}
+	if !errors.Is(refusal, gopay.ErrNotPaid) {
+		t.Error("the refusal does not unwrap its cause")
+	}
+}
+
+func TestDetails(t *testing.T) {
+	var answer map[string]any
+	data := `{"code":100,"fee":1250.5,"card_pan":"5022****1234","wages":null,"ok":true,"meta":{"a":[1]}}`
+	if err := json.Unmarshal([]byte(data), &answer); err != nil {
+		t.Fatal(err)
+	}
+
+	want := map[string]string{
+		"code": "100", "fee": "1250.5", "card_pan": "5022****1234", "ok": "true", "meta": `{"a":[1]}`,
+	}
+	if got := kit.Details(answer); !reflect.DeepEqual(got, want) {
+		t.Errorf("Details = %v, want %v", got, want)
+	}
+	if got := kit.Details(nil); got != nil {
+		t.Errorf("Details(nil) = %v, want nil", got)
+	}
+}
+
+func TestParams(t *testing.T) {
+	params := url.Values{"RefNum": {"R1"}, "State": {"OK"}, "Empty": {""}}
+
+	want := map[string]string{"RefNum": "R1", "State": "OK"}
+	if got := kit.Params(params, "RefNum", "State", "Empty", "Missing"); !reflect.DeepEqual(got, want) {
+		t.Errorf("Params = %v, want %v", got, want)
+	}
+}
+
+func TestMobile(t *testing.T) {
+	tests := []struct {
+		in, national, international string
+	}{
+		{"09121234567", "09121234567", "989121234567"},
+		{"9121234567", "09121234567", "989121234567"},
+		{"989121234567", "09121234567", "989121234567"},
+		{"+98 912 123 4567", "09121234567", "989121234567"},
+		{"00989121234567", "09121234567", "989121234567"},
+		{"۰۹۱۲۱۲۳۴۵۶۷", "09121234567", "989121234567"},
+		{"٠٩١٢١٢٣٤٥٦٧", "09121234567", "989121234567"},
+		{"", "", ""},
+		{"021-12345678", "021-12345678", "021-12345678"},
+	}
+	for _, tt := range tests {
+		if got := kit.Mobile(tt.in); got != tt.national {
+			t.Errorf("Mobile(%q) = %q, want %q", tt.in, got, tt.national)
+		}
+		if got := kit.InternationalMobile(tt.in); got != tt.international {
+			t.Errorf("InternationalMobile(%q) = %q, want %q", tt.in, got, tt.international)
+		}
+	}
+}
+
+func TestTextReadsAnyJSONScalar(t *testing.T) {
+	var answer struct {
+		Code    kit.Text `json:"code"`
+		Status  kit.Text `json:"status"`
+		Paid    kit.Text `json:"paid"`
+		Fee     kit.Text `json:"fee"`
+		Nothing kit.Text `json:"nothing"`
+		Data    kit.Text `json:"data"`
+	}
+	data := `{"code":100,"status":"OK","paid":true,"fee":12.50,"nothing":null,"data":{"a": 1}}`
+	if err := json.Unmarshal([]byte(data), &answer); err != nil {
+		t.Fatal(err)
+	}
+
+	got := []kit.Text{answer.Code, answer.Status, answer.Paid, answer.Fee, answer.Nothing, answer.Data}
+	want := []kit.Text{"100", "OK", "true", "12.50", "", `{"a":1}`}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Text values = %q, want %q", got, want)
+	}
+}
