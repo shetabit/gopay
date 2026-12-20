@@ -141,6 +141,11 @@ type Transaction struct {
 	// the number a payer gives to their bank to find it. Verify sets it, and
 	// some gateways need it to settle or to refund the payment.
 	ReferenceID string `json:"referenceId,omitempty"`
+
+	// Kind is the gateway's kind of the payment, for a gateway whose other
+	// operations need it, such as the ticket type of Digipay. Purchase sets
+	// it, and Verify may change it.
+	Kind string `json:"kind,omitempty"`
 }
 
 // Receipt tells that a payment was made, or that an operation on it was done.

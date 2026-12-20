@@ -14,6 +14,7 @@ func TestTransactionJSONRoundTrip(t *testing.T) {
 		OrderID:     "42",
 		Amount:      gopay.Tomans(25000),
 		ReferenceID: "201",
+		Kind:        "11",
 	}
 
 	data, err := json.Marshal(tx)
@@ -21,7 +22,7 @@ func TestTransactionJSONRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	const want = `{"gateway":"zarinpal","id":"A0000000000000000000000000000000000","orderId":"42",` +
-		`"amount":{"value":250000,"currency":"IRR"},"referenceId":"201"}`
+		`"amount":{"value":250000,"currency":"IRR"},"referenceId":"201","kind":"11"}`
 	if string(data) != want {
 		t.Errorf("json.Marshal = %s\nwant %s", data, want)
 	}

@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -179,6 +181,21 @@ func (r *Request) Form(t testing.TB) url.Values {
 		t.Fatalf("gatewaytest: the body of %s %s is not a form: %v", r.Method, r.Path, err)
 	}
 	return form
+}
+
+// Multipart returns the values of the multipart form of the body, and fails
+// the test if there is none.
+func (r *Request) Multipart(t testing.TB) url.Values {
+	t.Helper()
+	_, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil {
+		t.Fatalf("gatewaytest: the body of %s %s is not a multipart form: %v", r.Method, r.Path, err)
+	}
+	form, err := multipart.NewReader(bytes.NewReader(r.Body), params["boundary"]).ReadForm(1 << 20)
+	if err != nil {
+		t.Fatalf("gatewaytest: the body of %s %s is not a multipart form: %v", r.Method, r.Path, err)
+	}
+	return form.Value
 }
 
 // Error returns err as the *gopay.Error of op of the gateway, and fails the
