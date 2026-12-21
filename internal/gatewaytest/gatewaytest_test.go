@@ -135,7 +135,8 @@ func TestClientSendsTheRequestsOfAnyHostToTheServer(t *testing.T) {
 	server.JSON("POST api.gateway.test/pay", http.StatusOK, `{"host":"api"}`)
 	server.JSON("POST /pay", http.StatusOK, `{"host":"any"}`)
 
-	for host, want := range map[string]string{"api.gateway.test": `{"host":"api"}`, "other.test": `{"host":"any"}`} {
+	for _, test := range []struct{ host, want string }{{"api.gateway.test", `{"host":"api"}`}, {"other.test", `{"host":"any"}`}} {
+		host, want := test.host, test.want
 		req, err := http.NewRequestWithContext(context.Background(), http.MethodPost,
 			"https://"+host+"/pay?x=1", strings.NewReader("{}"))
 		if err != nil {
