@@ -128,7 +128,7 @@ type confirmRequest struct {
 
 // Verify confirms the payment. The callback has the parameter Token.
 //
-// Like multipay, it takes the status 2 of the gateway for a success.
+// It takes the status 2 of the gateway for a success.
 func (g *Gateway) Verify(ctx context.Context, tx gopay.Transaction, params url.Values) (*gopay.Receipt, error) {
 	receipt, err := g.verify(ctx, tx, params)
 	return receipt, kit.Wrap(Name, gopay.OpVerify, err)

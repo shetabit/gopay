@@ -13,21 +13,27 @@ import (
 	"github.com/shetabit/gopay/gateway/zarinpal"
 )
 
-// A payment takes two steps: Purchase, then Verify once the gateway sends
-// the payer back. The local gateway stands for any other here.
+// A payment takes two steps via the director: Purchase, then Verify once
+// the gateway sends the payer back. The local driver stands for any other
+// here.
 func Example() {
 	ctx := context.Background()
-	g, err := local.New(local.Config{
+	localDriver, err := local.New(local.Config{
 		PageURL:     "https://shop.example/gopay/local",
 		CallbackURL: "https://shop.example/payments/callback",
 	})
 	if err != nil {
 		log.Fatal(err)
 	}
+	director, err := gopay.NewDirector(localDriver) // and the drivers of your other gateways
+	if err != nil {
+		log.Fatal(err)
+	}
 
-	// Register the payment, keep its transaction with the order, and send
-	// the payer to pay, with checkout.Redirect.ServeHTTP for example.
-	checkout, err := g.Purchase(ctx, gopay.Invoice{Amount: gopay.Tomans(25000), OrderID: "order-42"})
+	// Register the payment via the driver of your config, keep its
+	// transaction with the order, and send the payer to pay, with
+	// checkout.Redirect.ServeHTTP for example.
+	checkout, err := director.Via("local").Purchase(ctx, gopay.Invoice{Amount: gopay.Tomans(25000), OrderID: "order-42"})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -39,7 +45,8 @@ func Example() {
 	// those of the local page.
 	params := url.Values{"transactionId": {tx.ID}}
 
-	receipt, err := g.Verify(ctx, tx, params)
+	// Verify via the driver that took the payment.
+	receipt, err := director.Via(tx.Gateway).Verify(ctx, tx, params)
 	switch {
 	case errors.Is(err, gopay.ErrAlreadyVerified):
 		fmt.Println("verified before")
@@ -55,55 +62,37 @@ func Example() {
 	// paid 250000 IRR for order-42
 }
 
-// A director holds the gateways of a shop, and Via chooses one by its name,
-// such as one of the config, so that a switch of the gateway changes no
-// code.
+// The director holds the drivers of all of your gateways, and Via chooses
+// one by its name, such as one of your config: to switch to another driver,
+// change the name, not the code.
 func ExampleDirector() {
-	ctx := context.Background()
-	localGateway, err := local.New(local.Config{
-		PageURL:     "https://shop.example/gopay/local",
-		CallbackURL: "https://shop.example/payments/callback",
-	})
+	localDriver, err := local.New(local.Config{PageURL: "https://shop.example/gopay/local"})
 	if err != nil {
 		log.Fatal(err)
 	}
-	zarinpalGateway, err := zarinpal.New(zarinpal.Config{MerchantID: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"})
+	zarinpalDriver, err := zarinpal.New(zarinpal.Config{MerchantID: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"})
 	if err != nil {
 		log.Fatal(err)
 	}
-	director, err := gopay.NewDirector(localGateway, zarinpalGateway)
+	director, err := gopay.NewDirector(localDriver, zarinpalDriver)
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	checkout, err := director.Via("local").Purchase(ctx, gopay.Invoice{Amount: gopay.Tomans(25000), OrderID: "order-42"})
-	if err != nil {
-		log.Fatal(err)
+	// The driver of your config, before and after a switch.
+	for _, name := range []string{"local", "zarinpal"} {
+		driver := director.Via(name)
+		fmt.Println(driver.Name(), "refunds:", driver.Supports(gopay.OpRefund))
 	}
-	tx := checkout.Transaction
-
-	// Make the operations on a payment via the gateway that took it, so that
-	// they still reach it after a switch to another gateway.
-	receipt, err := director.Via(tx.Gateway).Verify(ctx, tx, url.Values{"transactionId": {tx.ID}})
-	if err != nil {
-		log.Fatal(err)
-	}
-	fmt.Println("paid", receipt.Amount, "via", receipt.Gateway)
-
-	// The local gateway does not refund, unlike zarinpal.
-	fmt.Println(director.Via("local").Supports(gopay.OpRefund), director.Via("zarinpal").Supports(gopay.OpRefund))
-	_, err = director.Via(tx.Gateway).Refund(ctx, tx)
-	fmt.Println(errors.Is(err, errors.ErrUnsupported), err)
 	// Output:
-	// paid 250000 IRR via local
-	// false true
-	// true local: refund: unsupported operation
+	// local refunds: false
+	// zarinpal refunds: true
 }
 
 // The callback handler verifies the payment with the parameters the
 // gateway sent the payer back with.
 func ExampleCallbackParams() {
-	var g gopay.Gateway                                    // the gateway of the purchase
+	var director *gopay.Director                           // the director of your drivers
 	var transaction func(*http.Request) gopay.Transaction  // the transaction kept at the purchase
 	var fulfil func(context.Context, *gopay.Receipt) error // what the shop does for a paid order
 
@@ -113,7 +102,8 @@ func ExampleCallbackParams() {
 			http.Error(w, "the callback could not be read", http.StatusBadRequest)
 			return
 		}
-		receipt, err := g.Verify(r.Context(), transaction(r), params)
+		tx := transaction(r)
+		receipt, err := director.Via(tx.Gateway).Verify(r.Context(), tx, params)
 		switch {
 		case errors.Is(err, gopay.ErrAlreadyVerified):
 			// A reload of the callback: the order is paid already.
@@ -133,34 +123,38 @@ func ExampleCallbackParams() {
 	})
 }
 
-// What a gateway can do besides Purchase and Verify is told by the
-// interfaces it has.
-func ExampleRefunder() {
-	var g gopay.Gateway      // any gateway
-	var tx gopay.Transaction // a payment it verified
+// Check a feature before you use it: the driver of a payment may not have
+// it, now or after a switch to another driver.
+func ExampleDriver_Supports() {
+	var director *gopay.Director // the director of your drivers
+	var tx gopay.Transaction     // a payment, as the receipt of its verification has it
 	ctx := context.Background()
 
-	refunder, ok := g.(gopay.Refunder)
-	if !ok {
-		fmt.Println("the gateway takes no refunds")
+	driver := director.Via(tx.Gateway)
+	if !driver.Supports(gopay.OpRefund) {
+		fmt.Println(driver.Name(), "takes no refunds")
 		return
 	}
-	receipt, err := refunder.Refund(ctx, tx)
+	receipt, err := driver.Refund(ctx, tx)
 	if err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println("refunded", receipt.Amount)
 }
 
-// The errors of the gateways are an *Error, with the code and the message
-// of the gateway.
+// The errors of the drivers are an *Error, with the code and the message of
+// the gateway.
 func ExampleError() {
-	g, err := local.New(local.Config{PageURL: "https://shop.example/gopay/local", CallbackURL: "https://shop.example/callback"})
+	localDriver, err := local.New(local.Config{PageURL: "https://shop.example/gopay/local", CallbackURL: "https://shop.example/callback"})
+	if err != nil {
+		log.Fatal(err)
+	}
+	director, err := gopay.NewDirector(localDriver)
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	_, err = g.Purchase(context.Background(), gopay.Invoice{
+	_, err = director.Via("local").Purchase(context.Background(), gopay.Invoice{
 		Amount:  gopay.Tomans(25000),
 		Options: []gopay.Option{local.Fail("the terminal is closed")},
 	})

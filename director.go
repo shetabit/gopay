@@ -7,10 +7,9 @@ import (
 	"net/url"
 )
 
-// Director holds gateways by their names, as the Payment of multipay holds
-// its drivers. [Director.Via] chooses one of them by its name, so that the
-// gateway of the payments can be switched by a name alone, such as one of
-// your config.
+// Director holds the drivers of gateways by their names. [Director.Via]
+// chooses one of them by its name, such as one of your config, so that the
+// driver of the payments can be switched by a name alone.
 //
 // A Director is safe for concurrent use by multiple goroutines.
 type Director struct {
