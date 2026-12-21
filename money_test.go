@@ -64,6 +64,7 @@ func TestMoneyDecimal(t *testing.T) {
 		{gopay.Money{Value: -5, Currency: gopay.EUR}, "-0.05"},
 		{gopay.Money{Value: 1050, Currency: "JPY"}, "1050"},
 		{gopay.Money{Value: 1234, Currency: "KWD"}, "1.234"},
+		{gopay.Money{Value: 50000, Currency: gopay.XNO}, "0.050000"},
 		{gopay.Rials(250000), "250000"},
 		{gopay.Money{Value: 1, Currency: "ABC"}, "0.01"},
 	}

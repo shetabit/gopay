@@ -15,6 +15,10 @@ const (
 	USD Currency = "USD" // United States dollar
 	EUR Currency = "EUR" // euro
 	GBP Currency = "GBP" // pound sterling
+
+	// XNO is nano, in millionths: its smallest unit, the raw, is 10^-30 XNO,
+	// which no int64 can count.
+	XNO Currency = "XNO"
 )
 
 // exponents has the currencies whose smallest unit is not a hundredth.
@@ -25,6 +29,8 @@ var exponents = map[Currency]int{
 	"PYG": 0, "RWF": 0, "UGX": 0, "VND": 0, "VUV": 0, "XAF": 0, "XOF": 0, "XPF": 0,
 
 	"BHD": 3, "IQD": 3, "JOD": 3, "KWD": 3, "LYD": 3, "OMR": 3, "TND": 3,
+
+	XNO: 6,
 }
 
 // Exponent returns how many digits an amount of the currency has after the
