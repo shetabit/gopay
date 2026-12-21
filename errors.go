@@ -35,6 +35,10 @@ var (
 	// ErrMissingData means the transaction, the invoice or the callback lacks
 	// something the gateway needs, such as the id of the transaction.
 	ErrMissingData = errors.New("gopay: missing payment data")
+
+	// ErrUnknownGateway means a Director has no gateway of the name it was
+	// asked for.
+	ErrUnknownGateway = errors.New("gopay: unknown gateway")
 )
 
 // Op names an operation of a gateway.

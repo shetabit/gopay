@@ -92,6 +92,41 @@ if refunder, ok := g.(gopay.Refunder); ok {
 | `PartialRefunder`    | `RefundPartially(ctx, tx, amount)`: gives a part of it back |
 | `Updater`            | `Update(ctx, tx, inv)`: changes the amount and the items of a payment |
 
+### Many gateways
+
+A `Director` holds several gateways by their names, as the `Payment` of
+multipay holds its drivers. `Via` chooses one by its name, so that the gateway
+can be switched by a name in your config:
+
+```go
+director, err := gopay.NewDirector(zarinpalGateway, sepGateway, snapppayGateway)
+if err != nil {
+	return err
+}
+
+checkout, err := director.Via(cfg.Gateway).Purchase(ctx, inv)
+...
+
+// Make the operations on a payment via the gateway that took it, so that they
+// still reach it after a switch to another gateway.
+receipt, err := director.Via(tx.Gateway).Verify(ctx, tx, params)
+```
+
+The driver that `Via` returns has every operation: one its gateway does not
+support fails with `errors.ErrUnsupported`, and `Supports` tells which it
+supports:
+
+```go
+if driver := director.Via(tx.Gateway); driver.Supports(gopay.OpRefund) {
+	receipt, err := driver.Refund(ctx, tx)
+	...
+}
+```
+
+Each gateway tells its name with `Name()`, such as `"zarinpal"`. A name the
+director has no gateway of fails with `ErrUnknownGateway`, and a transaction of
+another gateway with `ErrMismatch`.
+
 ### Amounts
 
 Amounts are `gopay.Money`: an `int64` in the smallest unit of a currency, so
@@ -216,15 +251,18 @@ its config needs.
 | multipay | gopay |
 |---|---|
 | the config of a driver in `config/payment.php` | the `Config` of its package, given to `New` |
-| `Payment::via('zarinpal')->purchase($invoice, $callback)` | `g.Purchase(ctx, inv)` |
+| the drivers of `config/payment.php` | `gopay.NewDirector(gateways...)` |
+| `Payment::via('zarinpal')->purchase($invoice, $callback)` | `director.Via("zarinpal").Purchase(ctx, inv)`, or `g.Purchase(ctx, inv)` with one gateway |
 | `->pay()->render()` | `checkout.Redirect.ServeHTTP(w, r)`, or the redirect as JSON |
-| `Payment::amount($amount)->transactionId($id)->verify()` | `g.Verify(ctx, tx, params)`, with the transaction of the purchase |
+| `Payment::amount($amount)->transactionId($id)->verify()` | `director.Via(tx.Gateway).Verify(ctx, tx, params)`, or `g.Verify(ctx, tx, params)`, with the transaction of the purchase |
 | `$invoice->detail('mobile', ...)` and the like | `Invoice.Payer`, `Invoice.Items`, and the options of the gateway |
 | amounts in tomans or rials, as the config says | `gopay.Money`, whose currency says it |
 | `InvalidPaymentException` | a `*gopay.Error` that wraps `ErrNotPaid`, `ErrMismatch`, ... |
 | `PreviouslyVerifiedException` | `ErrAlreadyVerified`, along with the receipt |
 | `TimeoutException` | `ErrPending` |
-| `$driver->supports(Feature::REFUND)` | `g.(gopay.Refunder)` |
+| `Payment::supports(Feature::REFUND)` | `director.Via(name).Supports(gopay.OpRefund)`, or `g.(gopay.Refunder)` |
+| `FeatureNotSupportedException` | `errors.ErrUnsupported` |
+| `DriverNotFoundException` | `ErrUnknownGateway` |
 
 Verify checks what the callback says against the transaction it is given: the
 id, the order and the amount, where the gateway tells them. A callback of

@@ -15,6 +15,11 @@
 // [EligibilityChecker], [Settler], [Canceler], [Refunder], [PartialRefunder]
 // and [Updater] to tell.
 //
+// A [Director] holds several gateways by their names, as the Payment of
+// multipay holds its drivers. [Director.Via] chooses one by its name, and
+// gives a [Driver] with every operation, so that the gateway can be switched
+// by its name alone.
+//
 // Amounts are [Money]: an int64 in the smallest unit of a currency, so that
 // no float rounds them. A toman is ten rials: [Tomans] and [Rials] make the
 // amounts of Iran.

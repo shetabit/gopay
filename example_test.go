@@ -10,6 +10,7 @@ import (
 
 	"github.com/shetabit/gopay"
 	"github.com/shetabit/gopay/gateway/local"
+	"github.com/shetabit/gopay/gateway/zarinpal"
 )
 
 // A payment takes two steps: Purchase, then Verify once the gateway sends
@@ -52,6 +53,51 @@ func Example() {
 	// Output:
 	// pay 250000 IRR for order-42 with a GET
 	// paid 250000 IRR for order-42
+}
+
+// A director holds the gateways of a shop, and Via chooses one by its name,
+// such as one of the config, so that a switch of the gateway changes no
+// code.
+func ExampleDirector() {
+	ctx := context.Background()
+	localGateway, err := local.New(local.Config{
+		PageURL:     "https://shop.example/gopay/local",
+		CallbackURL: "https://shop.example/payments/callback",
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	zarinpalGateway, err := zarinpal.New(zarinpal.Config{MerchantID: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"})
+	if err != nil {
+		log.Fatal(err)
+	}
+	director, err := gopay.NewDirector(localGateway, zarinpalGateway)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	checkout, err := director.Via("local").Purchase(ctx, gopay.Invoice{Amount: gopay.Tomans(25000), OrderID: "order-42"})
+	if err != nil {
+		log.Fatal(err)
+	}
+	tx := checkout.Transaction
+
+	// Make the operations on a payment via the gateway that took it, so that
+	// they still reach it after a switch to another gateway.
+	receipt, err := director.Via(tx.Gateway).Verify(ctx, tx, url.Values{"transactionId": {tx.ID}})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("paid", receipt.Amount, "via", receipt.Gateway)
+
+	// The local gateway does not refund, unlike zarinpal.
+	fmt.Println(director.Via("local").Supports(gopay.OpRefund), director.Via("zarinpal").Supports(gopay.OpRefund))
+	_, err = director.Via(tx.Gateway).Refund(ctx, tx)
+	fmt.Println(errors.Is(err, errors.ErrUnsupported), err)
+	// Output:
+	// paid 250000 IRR via local
+	// false true
+	// true local: refund: unsupported operation
 }
 
 // The callback handler verifies the payment with the parameters the
