@@ -3,6 +3,8 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/shetabit/gopay.svg)](https://pkg.go.dev/github.com/shetabit/gopay)
 [![CI](https://github.com/shetabit/gopay/actions/workflows/ci.yml/badge.svg)](https://github.com/shetabit/gopay/actions/workflows/ci.yml)
 
+> **Do you use PHP?** Then install [shetabit/multipay](https://github.com/shetabit/multipay).
+
 This is a Go package for payment gateway integration; supports `Go 1.26+`
 
 > This package works with multiple drivers, and you can create custom drivers if you can't find them in the
