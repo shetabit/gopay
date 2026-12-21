@@ -96,4 +96,10 @@ func TestVerifyFails(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(poolam.Gateway).Name(); got != poolam.Name {
+		t.Errorf("Name() = %q, want %q", got, poolam.Name)
+	}
+}
+
 var _ gopay.Gateway = (*poolam.Gateway)(nil)

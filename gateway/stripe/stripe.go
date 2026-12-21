@@ -52,6 +52,9 @@ func New(cfg Config) (*Gateway, error) {
 	}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 type session struct {
 	ID              string   `json:"id"`
 	URL             string   `json:"url"`

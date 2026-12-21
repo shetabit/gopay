@@ -191,6 +191,12 @@ func TestCancel(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(xendit.Gateway).Name(); got != xendit.Name {
+		t.Errorf("Name() = %q, want %q", got, xendit.Name)
+	}
+}
+
 var (
 	_ gopay.Gateway  = (*xendit.Gateway)(nil)
 	_ gopay.Inquirer = (*xendit.Gateway)(nil)

@@ -71,6 +71,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, block: block, http: httpx.Client{HTTP: cfg.HTTPClient}, now: time.Now}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 // sign encrypts text with the key in triple DES, in ECB mode with PKCS#7
 // padding, and returns it in base64.
 func (g *Gateway) sign(text string) string {

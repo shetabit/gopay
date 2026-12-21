@@ -268,6 +268,12 @@ func TestInquire(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(paypal.Gateway).Name(); got != paypal.Name {
+		t.Errorf("Name() = %q, want %q", got, paypal.Name)
+	}
+}
+
 var (
 	_ gopay.Gateway         = (*paypal.Gateway)(nil)
 	_ gopay.Inquirer        = (*paypal.Gateway)(nil)

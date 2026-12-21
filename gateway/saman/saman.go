@@ -50,6 +50,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, http: httpx.Client{HTTP: cfg.HTTPClient}}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 func text(name, value string) soap.Param {
 	return soap.Param{Name: name, Value: value, Type: "xsd:string"}
 }

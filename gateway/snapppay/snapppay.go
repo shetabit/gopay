@@ -77,6 +77,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, http: httpx.Client{HTTP: cfg.HTTPClient}}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 // fetch logs in.
 func (g *Gateway) fetch(ctx context.Context) (string, time.Duration, error) {
 	auth := base64.StdEncoding.EncodeToString([]byte(g.cfg.ClientID + ":" + g.cfg.ClientSecret))

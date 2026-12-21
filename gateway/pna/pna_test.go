@@ -110,4 +110,10 @@ func TestVerifyFails(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(pna.Gateway).Name(); got != pna.Name {
+		t.Errorf("Name() = %q, want %q", got, pna.Name)
+	}
+}
+
 var _ gopay.Gateway = (*pna.Gateway)(nil)

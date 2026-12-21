@@ -53,6 +53,9 @@ func New(cfg Config) (*Gateway, error) {
 	}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 type payer struct {
 	Name   string `json:"name,omitempty"`
 	Mobile string `json:"mobile,omitempty"`

@@ -197,6 +197,12 @@ func TestInquire(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(bajet.Gateway).Name(); got != bajet.Name {
+		t.Errorf("Name() = %q, want %q", got, bajet.Name)
+	}
+}
+
 var (
 	_ gopay.Gateway  = (*bajet.Gateway)(nil)
 	_ gopay.Inquirer = (*bajet.Gateway)(nil)

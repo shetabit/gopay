@@ -63,6 +63,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, http: httpx.Client{HTTP: cfg.HTTPClient}, now: time.Now}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 // amount returns the money in the unit of the config.
 func (g *Gateway) amount(m gopay.Money) (int64, error) {
 	if g.cfg.AmountsInTomans {

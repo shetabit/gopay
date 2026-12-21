@@ -149,6 +149,12 @@ func TestInquire(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(cryptomus.Gateway).Name(); got != cryptomus.Name {
+		t.Errorf("Name() = %q, want %q", got, cryptomus.Name)
+	}
+}
+
 var (
 	_ gopay.Gateway  = (*cryptomus.Gateway)(nil)
 	_ gopay.Inquirer = (*cryptomus.Gateway)(nil)

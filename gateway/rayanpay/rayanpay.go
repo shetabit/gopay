@@ -56,6 +56,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, http: httpx.Client{HTTP: cfg.HTTPClient}}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 var mobilePattern = regexp.MustCompile(`^989\d{9}$`)
 
 // Purchase registers the payment and sends the payer to the bank that

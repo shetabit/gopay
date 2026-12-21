@@ -200,6 +200,12 @@ func TestRefundFails(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(saman.Gateway).Name(); got != saman.Name {
+		t.Errorf("Name() = %q, want %q", got, saman.Name)
+	}
+}
+
 var (
 	_ gopay.Gateway         = (*saman.Gateway)(nil)
 	_ gopay.Refunder        = (*saman.Gateway)(nil)

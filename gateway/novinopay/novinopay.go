@@ -51,6 +51,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, http: httpx.Client{HTTP: cfg.HTTPClient}}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 // call posts to the API, and returns the status and the data of its
 // answer. It fails with the refusal of the gateway unless the status is
 // 100 or 101.

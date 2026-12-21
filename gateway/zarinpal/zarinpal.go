@@ -92,6 +92,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, http: httpx.Client{HTTP: cfg.HTTPClient}, urls: urls}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 // Wage is a share of a payment, which Zarinpal pays to an IBAN of its own.
 type Wage struct {
 	IBAN        string

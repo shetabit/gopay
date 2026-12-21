@@ -51,6 +51,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, http: httpx.Client{HTTP: cfg.HTTPClient}}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 // call calls the operation, whose result is JSON, and decodes the result
 // into fields. It fails with the refusal of the gateway unless the result
 // code is 0.

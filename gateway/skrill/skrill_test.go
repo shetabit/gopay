@@ -196,6 +196,12 @@ func TestInquire(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(skrill.Gateway).Name(); got != skrill.Name {
+		t.Errorf("Name() = %q, want %q", got, skrill.Name)
+	}
+}
+
 var (
 	_ gopay.Gateway  = (*skrill.Gateway)(nil)
 	_ gopay.Inquirer = (*skrill.Gateway)(nil)

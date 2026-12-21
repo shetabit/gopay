@@ -64,6 +64,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, block: block, http: httpx.Client{HTTP: cfg.HTTPClient}, now: time.Now}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 // signature signs the request to the path: Azki takes the path, the time,
 // the method and the key, encrypted with the key and a zero IV.
 func (g *Gateway) signature(path string) string {

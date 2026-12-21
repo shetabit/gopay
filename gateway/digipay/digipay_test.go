@@ -276,6 +276,12 @@ func TestTheOptionsAreJSON(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(digipay.Gateway).Name(); got != digipay.Name {
+		t.Errorf("Name() = %q, want %q", got, digipay.Name)
+	}
+}
+
 var (
 	_ gopay.Gateway         = (*digipay.Gateway)(nil)
 	_ gopay.Refunder        = (*digipay.Gateway)(nil)

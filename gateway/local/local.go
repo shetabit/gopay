@@ -78,6 +78,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 // Purchase sends the payer to the payment page. It takes the Fail option.
 func (g *Gateway) Purchase(_ context.Context, inv gopay.Invoice) (*gopay.Checkout, error) {
 	checkout, err := g.purchase(inv)

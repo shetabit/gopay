@@ -56,6 +56,9 @@ func New(cfg Config) (*Gateway, error) {
 	}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 // sign returns the signature of the parts.
 func (g *Gateway) sign(parts ...string) string {
 	mac := hmac.New(sha512.New, []byte(g.cfg.SignKey))

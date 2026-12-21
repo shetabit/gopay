@@ -185,6 +185,12 @@ func TestRefund(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(sep.Gateway).Name(); got != sep.Name {
+		t.Errorf("Name() = %q, want %q", got, sep.Name)
+	}
+}
+
 var (
 	_ gopay.Gateway  = (*sep.Gateway)(nil)
 	_ gopay.Refunder = (*sep.Gateway)(nil)

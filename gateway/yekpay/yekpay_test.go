@@ -133,4 +133,10 @@ func TestOptionsAreOfTheGateway(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(yekpay.Gateway).Name(); got != yekpay.Name {
+		t.Errorf("Name() = %q, want %q", got, yekpay.Name)
+	}
+}
+
 var _ gopay.Gateway = (*yekpay.Gateway)(nil)

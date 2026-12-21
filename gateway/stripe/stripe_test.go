@@ -273,6 +273,12 @@ func TestCancel(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(stripe.Gateway).Name(); got != stripe.Name {
+		t.Errorf("Name() = %q, want %q", got, stripe.Name)
+	}
+}
+
 var (
 	_ gopay.Gateway         = (*stripe.Gateway)(nil)
 	_ gopay.Inquirer        = (*stripe.Gateway)(nil)

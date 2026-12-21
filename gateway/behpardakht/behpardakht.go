@@ -71,6 +71,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, http: httpx.Client{HTTP: cfg.HTTPClient}, now: time.Now}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 func (g *Gateway) credentials(orderID string) []soap.Param {
 	return []soap.Param{
 		{Name: "terminalId", Value: g.cfg.TerminalID},

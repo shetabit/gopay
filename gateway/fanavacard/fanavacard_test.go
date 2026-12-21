@@ -163,6 +163,12 @@ func TestRefund(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(fanavacard.Gateway).Name(); got != fanavacard.Name {
+		t.Errorf("Name() = %q, want %q", got, fanavacard.Name)
+	}
+}
+
 var (
 	_ gopay.Gateway  = (*fanavacard.Gateway)(nil)
 	_ gopay.Refunder = (*fanavacard.Gateway)(nil)

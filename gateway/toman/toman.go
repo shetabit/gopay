@@ -56,6 +56,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, auth: auth, http: httpx.Client{HTTP: cfg.HTTPClient}}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 // call calls the deals of the shop, and decodes the answer into v. It
 // fails with the errors of the answer unless the answer is a success.
 func (g *Gateway) call(ctx context.Context, method, path string, body, v any) error {

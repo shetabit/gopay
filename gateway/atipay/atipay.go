@@ -45,6 +45,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, http: httpx.Client{HTTP: cfg.HTTPClient}}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 type tokenRequest struct {
 	APIKey        string  `json:"apiKey"`
 	RedirectURL   string  `json:"redirectUrl"`

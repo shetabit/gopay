@@ -52,6 +52,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, http: httpx.Client{HTTP: cfg.HTTPClient}}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 // call calls the operation of the service with the request data given.
 func (g *Gateway) call(ctx context.Context, endpoint, namespace, operation string, data ...soap.Param) (*soap.Answer, error) {
 	return soap.Call(ctx, g.http, endpoint, namespace+"/"+operation, soap.Request{

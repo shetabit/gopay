@@ -210,4 +210,10 @@ func TestTheTokenMayBeJSON(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(rayanpay.Gateway).Name(); got != rayanpay.Name {
+		t.Errorf("Name() = %q, want %q", got, rayanpay.Name)
+	}
+}
+
 var _ gopay.Gateway = (*rayanpay.Gateway)(nil)

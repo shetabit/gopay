@@ -53,6 +53,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, payURL: pay, http: httpx.Client{HTTP: cfg.HTTPClient}}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 type createRequest struct {
 	Pin         string `json:"pin"`
 	Amount      int64  `json:"amount"`

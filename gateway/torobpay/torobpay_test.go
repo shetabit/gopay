@@ -294,6 +294,12 @@ func TestUpdateSendsTheNameOfThePayer(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(torobpay.Gateway).Name(); got != torobpay.Name {
+		t.Errorf("Name() = %q, want %q", got, torobpay.Name)
+	}
+}
+
 var (
 	_ gopay.Gateway            = (*torobpay.Gateway)(nil)
 	_ gopay.Inquirer           = (*torobpay.Gateway)(nil)

@@ -435,6 +435,12 @@ func TestZarinGateFailures(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(zarinpal.Gateway).Name(); got != zarinpal.Name {
+		t.Errorf("Name() = %q, want %q", got, zarinpal.Name)
+	}
+}
+
 // The gateway has every feature zarinpal has.
 var (
 	_ gopay.Gateway  = (*zarinpal.Gateway)(nil)

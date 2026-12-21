@@ -234,4 +234,10 @@ func TestVerifyDoesNotFollowTheRedirectsOfTheNode(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(nano.Gateway).Name(); got != nano.Name {
+		t.Errorf("Name() = %q, want %q", got, nano.Name)
+	}
+}
+
 var _ gopay.Gateway = (*nano.Gateway)(nil)

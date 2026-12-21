@@ -202,6 +202,12 @@ func TestFollowUps(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(asanpardakht.Gateway).Name(); got != asanpardakht.Name {
+		t.Errorf("Name() = %q, want %q", got, asanpardakht.Name)
+	}
+}
+
 var (
 	_ gopay.Gateway  = (*asanpardakht.Gateway)(nil)
 	_ gopay.Canceler = (*asanpardakht.Gateway)(nil)

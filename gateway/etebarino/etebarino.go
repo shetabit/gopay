@@ -52,6 +52,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, http: httpx.Client{HTTP: cfg.HTTPClient}}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 // Item is an item of a payment, which Etebarino gives credit for.
 type Item struct {
 	ProductGroup int // the code of the group of the product, from Etebarino

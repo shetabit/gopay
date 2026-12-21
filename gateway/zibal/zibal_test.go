@@ -189,6 +189,12 @@ func TestInquire(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(zibal.Gateway).Name(); got != zibal.Name {
+		t.Errorf("Name() = %q, want %q", got, zibal.Name)
+	}
+}
+
 var (
 	_ gopay.Gateway  = (*zibal.Gateway)(nil)
 	_ gopay.Inquirer = (*zibal.Gateway)(nil)

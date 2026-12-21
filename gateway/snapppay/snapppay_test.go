@@ -277,6 +277,12 @@ func TestUpdate(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(snapppay.Gateway).Name(); got != snapppay.Name {
+		t.Errorf("Name() = %q, want %q", got, snapppay.Name)
+	}
+}
+
 var (
 	_ gopay.Gateway            = (*snapppay.Gateway)(nil)
 	_ gopay.Inquirer           = (*snapppay.Gateway)(nil)

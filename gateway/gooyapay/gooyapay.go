@@ -43,6 +43,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, http: httpx.Client{HTTP: cfg.HTTPClient}}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 type purchaseRequest struct {
 	MerchantID  string `json:"MerchantID"`
 	Amount      int64  `json:"Amount"`

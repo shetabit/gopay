@@ -59,6 +59,9 @@ func New(cfg Config) (*Gateway, error) {
 	return g, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 type request struct {
 	Merchant     string   `json:"merchant"`
 	Amount       int64    `json:"amount"`

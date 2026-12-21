@@ -79,6 +79,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, http: httpx.Client{HTTP: &client}, now: time.Now}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 // Purchase sends the payer to the payment page, with the terms of the send
 // in its fields: the account, the amount in raw, the representative and
 // the order. The invoice is in XNO, and the transaction id is its order id.

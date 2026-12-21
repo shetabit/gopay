@@ -59,6 +59,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, header: http.Header{"Authorization": {"Basic " + auth}}, http: httpx.Client{HTTP: cfg.HTTPClient}}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 type customer struct {
 	GivenNames   string `json:"given_names,omitempty"`
 	Email        string `json:"email,omitempty"`

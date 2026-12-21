@@ -197,4 +197,10 @@ func TestVerifyFails(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(sadad.Gateway).Name(); got != sadad.Name {
+		t.Errorf("Name() = %q, want %q", got, sadad.Name)
+	}
+}
+
 var _ gopay.Gateway = (*sadad.Gateway)(nil)

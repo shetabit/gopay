@@ -10,6 +10,10 @@ import (
 // A Gateway keeps no state between payments, and is safe for concurrent use
 // by multiple goroutines.
 type Gateway interface {
+	// Name returns the name of the gateway, such as "zarinpal": the name its
+	// transactions and its errors carry, and a Director chooses it by.
+	Name() string
+
 	// Purchase registers a payment of the invoice with the gateway. Keep the
 	// transaction of the checkout to verify the payment, and send the payer
 	// to the gateway with its redirect.

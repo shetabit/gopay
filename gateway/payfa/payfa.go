@@ -45,6 +45,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, header: http.Header{"X-Api-Key": {cfg.APIKey}}, http: httpx.Client{HTTP: cfg.HTTPClient}}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 type requestBody struct {
 	Amount       int64  `json:"amount"`
 	CallbackURL  string `json:"callbackUrl"`

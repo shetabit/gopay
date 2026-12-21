@@ -101,6 +101,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, http: httpx.Client{HTTP: cfg.HTTPClient}}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 type ticketRequest struct {
 	Amount           int64  `json:"amount"`
 	CellNumber       string `json:"cellNumber"`

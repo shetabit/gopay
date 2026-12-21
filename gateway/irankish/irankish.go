@@ -72,6 +72,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, key: key, http: httpx.Client{HTTP: cfg.HTTPClient}, now: time.Now}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 func parseKey(s string) (*rsa.PublicKey, error) {
 	block, _ := pem.Decode([]byte(s))
 	if block == nil {

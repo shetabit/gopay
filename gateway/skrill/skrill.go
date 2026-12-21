@@ -58,6 +58,9 @@ func New(cfg Config) (*Gateway, error) {
 	return &Gateway{cfg: cfg, password: hex.EncodeToString(sum[:]), http: httpx.Client{HTTP: cfg.HTTPClient}}, nil
 }
 
+// Name returns the name of the gateway, [Name].
+func (*Gateway) Name() string { return Name }
+
 var sessionID = regexp.MustCompile(`^[A-Za-z0-9]{1,32}$`)
 
 // Purchase prepares the payment session and sends the payer to pay it.

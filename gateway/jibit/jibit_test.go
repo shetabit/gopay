@@ -175,4 +175,10 @@ func TestVerifyFails(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(jibit.Gateway).Name(); got != jibit.Name {
+		t.Errorf("Name() = %q, want %q", got, jibit.Name)
+	}
+}
+
 var _ gopay.Gateway = (*jibit.Gateway)(nil)

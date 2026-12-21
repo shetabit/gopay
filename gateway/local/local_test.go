@@ -217,3 +217,11 @@ func TestThePageRefusesRequestsWithoutAPayment(t *testing.T) {
 		t.Errorf("status = %d, want %d", w.Code, http.StatusBadRequest)
 	}
 }
+
+func TestName(t *testing.T) {
+	if got := new(local.Gateway).Name(); got != local.Name {
+		t.Errorf("Name() = %q, want %q", got, local.Name)
+	}
+}
+
+var _ gopay.Gateway = (*local.Gateway)(nil)

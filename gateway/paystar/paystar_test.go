@@ -144,4 +144,10 @@ func TestVerifyFails(t *testing.T) {
 	}
 }
 
+func TestName(t *testing.T) {
+	if got := new(paystar.Gateway).Name(); got != paystar.Name {
+		t.Errorf("Name() = %q, want %q", got, paystar.Name)
+	}
+}
+
 var _ gopay.Gateway = (*paystar.Gateway)(nil)
