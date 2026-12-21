@@ -164,7 +164,7 @@ mux.Handle("/gopay/local", g)
 | `cryptomus` | [Cryptomus](https://cryptomus.com), in cryptocurrencies | Inquire | |
 | `daracard` | [Daracard](https://daracard.co) | | |
 | `digify` | Digify | | `Discount`, `Items` |
-| `digipay` | [Digipay](https://mydigipay.com): card, wallet, installments | Refund, RefundPartially | `TicketType`, `Agent`, `PreferredGateway`, `Basket`, `Splits` |
+| `digipay` | [Digipay](https://mydigipay.com): card, wallet, installments | Deliver, Refund, RefundPartially | `TicketType`, `Agent`, `PreferredGateway`, `Basket`, `Splits` |
 | `etebarino` | [Etebarino](https://etebarino.com), on credit | | `Items` |
 | `fanavacard` | [Fanava Card](https://fanavacard.ir) | Refund | |
 | `gooyapay` | [Gooyapay](https://gooyapay.ir) | | |
