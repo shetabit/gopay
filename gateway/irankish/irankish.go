@@ -116,7 +116,7 @@ func (g *Gateway) seal(rials int64) (envelope, error) {
 	sealed := make([]byte, len(plain))
 	cipher.NewCBCEncrypter(block, iv).CryptBlocks(sealed, plain)
 	sum := sha256.Sum256(sealed)
-	// Irankish takes PKCS #1 v1.5, not OAEP.
+	//lint:ignore SA1019 Irankish takes PKCS #1 v1.5, not OAEP.
 	data, err := rsa.EncryptPKCS1v15(rand.Reader, g.key, append(secret, sum[:]...))
 	if err != nil {
 		return envelope{}, err

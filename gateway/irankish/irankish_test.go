@@ -96,6 +96,7 @@ func checkEnvelope(t *testing.T, envelope map[string]any, plain string) {
 	if err != nil || len(iv) != aes.BlockSize {
 		t.Fatalf("iv = %x, %v", iv, err)
 	}
+	//lint:ignore SA1019 the envelope is PKCS #1 v1.5, as Irankish takes it.
 	secret, err := rsa.DecryptPKCS1v15(nil, key(), data)
 	if err != nil || len(secret) != 16+sha256.Size {
 		t.Fatalf("the envelope has %x, %v", secret, err)
