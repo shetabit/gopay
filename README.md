@@ -3,8 +3,7 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/shetabit/gopay.svg)](https://pkg.go.dev/github.com/shetabit/gopay)
 [![CI](https://github.com/shetabit/gopay/actions/workflows/ci.yml/badge.svg)](https://github.com/shetabit/gopay/actions/workflows/ci.yml)
 
-This is a Go package for payment gateway integration. This package supports `Go 1.26+`, and depends only on the
-standard library and `golang.org/x/crypto` (for the `nano` driver).
+This is a Go package for payment gateway integration; supports `Go 1.26+`
 
 > This package works with multiple drivers, and you can create custom drivers if you can't find them in the
 > [current drivers list](#list-of-available-drivers) (below list).
