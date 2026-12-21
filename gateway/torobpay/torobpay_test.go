@@ -117,6 +117,73 @@ func TestInquireTellsARevertedPaymentIsRefunded(t *testing.T) {
 	}
 }
 
+func TestCheckEligibility(t *testing.T) {
+	g, server := newGateway(t)
+	server.JSON("GET cpg.torobpay.com/api/online/offer/v1/eligible", http.StatusOK,
+		`{"successful":true,"response":{"eligible":true,"title_message":"pay later","description":"no interest"}}`)
+
+	eligibility, err := g.CheckEligibility(context.Background(), gopay.Invoice{Amount: gopay.Tomans(4000)})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !eligibility.Eligible || eligibility.Gateway != torobpay.Name || eligibility.Title != "pay later" {
+		t.Errorf("eligibility = %+v", eligibility)
+	}
+	if got := server.Request(1).Query().Get("amount"); got != "40000" {
+		t.Errorf("amount = %s, want the rials", got)
+	}
+}
+
+func TestFollowUps(t *testing.T) {
+	type call func(*torobpay.Gateway) (*gopay.Receipt, error)
+	tests := map[string]call{
+		"settle": func(g *torobpay.Gateway) (*gopay.Receipt, error) { return g.Settle(context.Background(), tx) },
+		"cancel": func(g *torobpay.Gateway) (*gopay.Receipt, error) { return g.Cancel(context.Background(), tx) },
+		"revert": func(g *torobpay.Gateway) (*gopay.Receipt, error) { return g.Refund(context.Background(), tx) },
+	}
+	for path, f := range tests {
+		t.Run(path, func(t *testing.T) {
+			g, server := newGateway(t)
+			server.JSON("POST cpg.torobpay.com/api/online/payment/v1/"+path, http.StatusOK,
+				`{"successful":true,"response":{"transactionId":"T9"}}`)
+
+			receipt, err := f(g)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if receipt.ReferenceID != "T9" || receipt.Gateway != torobpay.Name {
+				t.Errorf("receipt = %+v", receipt)
+			}
+			if body := server.Request(1).JSON(t); !reflect.DeepEqual(body, map[string]any{"paymentToken": "PT1"}) {
+				t.Errorf("request = %v", body)
+			}
+		})
+	}
+}
+
+func TestUpdateSendsTheNameOfThePayer(t *testing.T) {
+	g, server := newGateway(t)
+	server.JSON("POST cpg.torobpay.com/api/online/payment/v1/update", http.StatusOK, `{"successful":true,"response":{"transactionId":"T9"}}`)
+
+	receipt, err := g.Update(context.Background(), tx, gopay.Invoice{
+		Amount: gopay.Tomans(3000), Payer: gopay.Payer{Name: "Ali"},
+		Items: []gopay.Item{{Name: "a book", Price: gopay.Tomans(3000)}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if receipt.Amount != gopay.Tomans(3000) {
+		t.Errorf("receipt = %+v, want the new amount", receipt)
+	}
+	body := server.Request(1).JSON(t)
+	if body["paymentToken"] != "PT1" || body["amount"] != float64(30000) || body["customer_full_name"] != "Ali" {
+		t.Errorf("request = %v", body)
+	}
+}
+
 var (
 	_ gopay.Gateway            = (*torobpay.Gateway)(nil)
 	_ gopay.Inquirer           = (*torobpay.Gateway)(nil)
