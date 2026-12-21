@@ -69,7 +69,7 @@ var plainNumber = regexp.MustCompile(`^[1-9][0-9]{0,17}$`)
 
 // NumericID returns the order id as a number, for the gateways that take
 // only numbers. An id that is not a number of up to 18 digits gets a number
-// of 15 digits derived from it, the one multipay derives.
+// of 15 digits derived from it, the same every time.
 func NumericID(id string) int64 {
 	if plainNumber.MatchString(id) {
 		n, _ := strconv.ParseInt(id, 10, 64)

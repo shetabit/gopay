@@ -5,7 +5,9 @@ import (
 	"net/url"
 )
 
-// Gateway takes payments through a payment service provider.
+// Gateway is the driver of a payment gateway: each package of the gateway
+// directory has one. Give the drivers to a [Director], and make the payments
+// via it.
 //
 // A Gateway keeps no state between payments, and is safe for concurrent use
 // by multiple goroutines.

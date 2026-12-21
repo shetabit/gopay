@@ -72,7 +72,7 @@ func TestPurchase(t *testing.T) {
 	wantBody := map[string]any{
 		"TerminalId": "terminal-1", "MerchantId": key, "description": "payment using daracard", "Amount": float64(15000),
 		"OrderId": "42", "ReturnUrl": "https://shop.test/back",
-		// the base64 of the signature in base64, as multipay signs
+		// the signature, in base64 twice
 		"SignData": base64.StdEncoding.EncodeToString([]byte("8fAo+mG40x7YMLFLfcGotEuXvRcQEl/9")),
 	}
 	if !reflect.DeepEqual(body, wantBody) {

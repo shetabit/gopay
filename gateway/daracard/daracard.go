@@ -111,7 +111,7 @@ func (g *Gateway) purchase(ctx context.Context, inv gopay.Invoice) (*gopay.Check
 	}
 	tx := gopay.Transaction{Gateway: Name, OrderID: kit.OrderID(inv), Amount: inv.Amount}
 	amount := strconv.FormatInt(rials, 10)
-	// Like multipay, the signature is in base64 twice.
+	// The signature is in base64 twice.
 	signature := g.sign(g.cfg.TerminalID + ";" + tx.OrderID + ";" + amount)
 	resp, err := g.http.JSON(ctx, http.MethodPost, requestURL, nil, purchaseRequest{
 		TerminalID:    g.cfg.TerminalID,

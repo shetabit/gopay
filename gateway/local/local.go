@@ -29,7 +29,7 @@ import (
 const Name = "local"
 
 // Config configures the local gateway. Only PageURL is required: empty texts
-// are those of multipay, in Persian.
+// are the default ones, in Persian.
 type Config struct {
 	PageURL     string // where the Gateway is mounted to serve its payment page
 	CallbackURL string // where the page sends the payer back to, unless the invoice has its own

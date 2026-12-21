@@ -39,7 +39,7 @@ func TestNumericID(t *testing.T) {
 	}{
 		{"42", 42},
 		{"123456789012345678", 123456789012345678},
-		// The others get the number multipay derives from them.
+		// The others get a number derived from them.
 		{"abc", 182156265856254},
 		{"1f0e9d2c-0b8a-4c63-9e71-5d4c3b2a1908", 665037565355532},
 		{"0123", 588714226636704},
