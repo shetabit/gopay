@@ -3,8 +3,12 @@
 package sadad
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"crypto/cipher"
+	"crypto/des"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/http"
@@ -15,7 +19,6 @@ import (
 	"github.com/shetabit/gopay"
 	"github.com/shetabit/gopay/internal/httpx"
 	"github.com/shetabit/gopay/internal/kit"
-	"github.com/shetabit/gopay/internal/tdes"
 )
 
 // Name is the name of the gateway.
@@ -43,10 +46,10 @@ type Config struct {
 
 // Gateway is the gateway of Sadad.
 type Gateway struct {
-	cfg    Config
-	signer *tdes.Signer
-	http   httpx.Client
-	now    func() time.Time
+	cfg   Config
+	block cipher.Block // the triple DES key, which signs the requests
+	http  httpx.Client
+	now   func() time.Time
 }
 
 // New returns the gateway of Sadad.
@@ -54,14 +57,30 @@ func New(cfg Config) (*Gateway, error) {
 	if cfg.MerchantID == "" || cfg.TerminalID == "" {
 		return nil, errors.New("sadad: the config needs a merchant id and a terminal id")
 	}
-	signer, err := tdes.New(cfg.Key)
+	key, err := base64.StdEncoding.DecodeString(cfg.Key)
 	if err != nil {
-		return nil, fmt.Errorf("sadad: the key: %w", err)
+		return nil, fmt.Errorf("sadad: the key is not base64: %w", err)
+	}
+	block, err := des.NewTripleDESCipher(key)
+	if err != nil {
+		return nil, fmt.Errorf("sadad: the key is no triple DES key: %w", err)
 	}
 	if cfg.Description == "" {
 		cfg.Description = "payment using sadad"
 	}
-	return &Gateway{cfg: cfg, signer: signer, http: httpx.Client{HTTP: cfg.HTTPClient}, now: time.Now}, nil
+	return &Gateway{cfg: cfg, block: block, http: httpx.Client{HTTP: cfg.HTTPClient}, now: time.Now}, nil
+}
+
+// sign encrypts text with the key in triple DES, in ECB mode with PKCS#7
+// padding, and returns it in base64.
+func (g *Gateway) sign(text string) string {
+	size := g.block.BlockSize()
+	padding := size - len(text)%size
+	data := append([]byte(text), bytes.Repeat([]byte{byte(padding)}, padding)...)
+	for i := 0; i < len(data); i += size {
+		g.block.Encrypt(data[i:i+size], data[i:i+size])
+	}
+	return base64.StdEncoding.EncodeToString(data)
 }
 
 // PaymentIdentity is the option of the payment identity of the payment,
@@ -140,7 +159,7 @@ func (g *Gateway) purchase(ctx context.Context, inv gopay.Invoice) (*gopay.Check
 		MerchantID:     g.cfg.MerchantID,
 		ReturnURL:      callback,
 		LocalDateTime:  g.now().In(kit.Tehran).Format("01/02/2006 3:04:05 pm"),
-		SignData:       g.signer.Sign(fmt.Sprintf("%s;%d;%d", g.cfg.TerminalID, orderID, rials)),
+		SignData:       g.sign(fmt.Sprintf("%s;%d;%d", g.cfg.TerminalID, orderID, rials)),
 		TerminalID:     g.cfg.TerminalID,
 		Amount:         rials,
 		OrderID:        orderID,
@@ -222,7 +241,7 @@ func (g *Gateway) verify(ctx context.Context, tx gopay.Transaction, params url.V
 	if err != nil {
 		return nil, err
 	}
-	resp, err := g.http.JSON(ctx, http.MethodPost, verifyURL, nil, map[string]string{"Token": tx.ID, "SignData": g.signer.Sign(tx.ID)})
+	resp, err := g.http.JSON(ctx, http.MethodPost, verifyURL, nil, map[string]string{"Token": tx.ID, "SignData": g.sign(tx.ID)})
 	if err != nil {
 		return nil, err
 	}

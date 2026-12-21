@@ -14,7 +14,6 @@ import (
 	"github.com/shetabit/gopay/gateway/sadad"
 	"github.com/shetabit/gopay/internal/gatewaytest"
 	"github.com/shetabit/gopay/internal/kit"
-	"github.com/shetabit/gopay/internal/tdes"
 )
 
 const (
@@ -43,7 +42,9 @@ func TestNewNeedsTheCredentials(t *testing.T) {
 	for _, cfg := range []sadad.Config{
 		{TerminalID: "terminal-1", Key: key},
 		{MerchantID: "M1", Key: key},
+		{MerchantID: "M1", TerminalID: "terminal-1"},
 		{MerchantID: "M1", TerminalID: "terminal-1", Key: "not a key"},
+		{MerchantID: "M1", TerminalID: "terminal-1", Key: base64.StdEncoding.EncodeToString([]byte("short"))},
 	} {
 		if _, err := sadad.New(cfg); err == nil {
 			t.Errorf("New(%+v): no error", cfg)
@@ -145,9 +146,24 @@ func TestVerify(t *testing.T) {
 	if receipt.ReferenceID != "S1" || receipt.Details["RetrivalRefNo"] != "RRN1" {
 		t.Errorf("receipt = %+v", receipt)
 	}
-	signer, _ := tdes.New(key)
-	if body := server.Request(0).JSON(t); !reflect.DeepEqual(body, map[string]any{"Token": "T1", "SignData": signer.Sign("T1")}) {
+	// printf T1 | openssl enc -des-ede3 -K <the key in hex> -nosalt | base64
+	if body := server.Request(0).JSON(t); !reflect.DeepEqual(body, map[string]any{"Token": "T1", "SignData": "iCNGXnvzaxQ="}) {
 		t.Errorf("request = %v", body)
+	}
+}
+
+func TestVerifySignsAWholeBlockWithABlockOfPadding(t *testing.T) {
+	g, server := newGateway(t)
+	server.JSON(verifyURL, http.StatusOK, `{"ResCode":0,"Amount":15000,"SystemTraceNo":"S1","OrderId":42}`)
+	whole := tx
+	whole.ID = "12345678"
+
+	if _, err := g.Verify(context.Background(), whole, url.Values{"ResCode": {"0"}, "token": {"12345678"}, "OrderId": {"42"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := server.Request(0).JSON(t)["SignData"]; got != "HdUJNbcCCEuTNcwvx4XCaw==" {
+		t.Errorf("SignData = %v, want two blocks", got)
 	}
 }
 

@@ -39,6 +39,7 @@ func TestNewNeedsTheCredentials(t *testing.T) {
 		{TerminalID: "terminal-1"},
 		{MerchantID: key},
 		{MerchantID: "not a key", TerminalID: "terminal-1"},
+		{MerchantID: base64.StdEncoding.EncodeToString([]byte("short")), TerminalID: "terminal-1"},
 	} {
 		if _, err := daracard.New(cfg); err == nil {
 			t.Errorf("New(%+v): no error", cfg)
@@ -76,6 +77,24 @@ func TestPurchase(t *testing.T) {
 	}
 	if !reflect.DeepEqual(body, wantBody) {
 		t.Errorf("request = %v\nwant %v", body, wantBody)
+	}
+}
+
+func TestPurchaseSignsAWholeBlockWithABlockOfPadding(t *testing.T) {
+	server := gatewaytest.NewServer(t)
+	server.JSON(requestURL, http.StatusOK, `{"ResultData":{"PurchaseToken":"T1"}}`)
+	g, err := daracard.New(daracard.Config{MerchantID: key, TerminalID: "t", CallbackURL: "https://shop.test/back", HTTPClient: server.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := g.Purchase(context.Background(), gopay.Invoice{Amount: gopay.Tomans(100), OrderID: "4"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// The signature of "t;4;1000", eight bytes, in base64 and then in base64 again.
+	if got := server.Request(0).JSON(t)["SignData"]; got != "ODNGeEJjcC8vaENUTmN3dng0WENhdz09" {
+		t.Errorf("SignData = %v, want two blocks", got)
 	}
 }
 

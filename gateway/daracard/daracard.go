@@ -2,7 +2,10 @@
 package daracard
 
 import (
+	"bytes"
 	"context"
+	"crypto/cipher"
+	"crypto/des"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -15,7 +18,6 @@ import (
 	"github.com/shetabit/gopay"
 	"github.com/shetabit/gopay/internal/httpx"
 	"github.com/shetabit/gopay/internal/kit"
-	"github.com/shetabit/gopay/internal/tdes"
 )
 
 // Name is the name of the gateway.
@@ -38,10 +40,10 @@ type Config struct {
 
 // Gateway is the gateway of Daracard.
 type Gateway struct {
-	cfg    Config
-	signer *tdes.Signer
-	http   httpx.Client
-	now    func() time.Time
+	cfg   Config
+	block cipher.Block // the merchant id as a triple DES key, which signs the requests
+	http  httpx.Client
+	now   func() time.Time
 }
 
 // New returns the gateway of Daracard.
@@ -49,14 +51,30 @@ func New(cfg Config) (*Gateway, error) {
 	if cfg.MerchantID == "" || cfg.TerminalID == "" {
 		return nil, errors.New("daracard: the config needs a merchant id and a terminal id")
 	}
-	signer, err := tdes.New(cfg.MerchantID)
+	key, err := base64.StdEncoding.DecodeString(cfg.MerchantID)
 	if err != nil {
-		return nil, fmt.Errorf("daracard: the merchant id: %w", err)
+		return nil, fmt.Errorf("daracard: the merchant id is not base64: %w", err)
+	}
+	block, err := des.NewTripleDESCipher(key)
+	if err != nil {
+		return nil, fmt.Errorf("daracard: the merchant id is no triple DES key: %w", err)
 	}
 	if cfg.Description == "" {
 		cfg.Description = "payment using daracard"
 	}
-	return &Gateway{cfg: cfg, signer: signer, http: httpx.Client{HTTP: cfg.HTTPClient}, now: time.Now}, nil
+	return &Gateway{cfg: cfg, block: block, http: httpx.Client{HTTP: cfg.HTTPClient}, now: time.Now}, nil
+}
+
+// sign encrypts text with the key in triple DES, in ECB mode with PKCS#7
+// padding, and returns it in base64.
+func (g *Gateway) sign(text string) string {
+	size := g.block.BlockSize()
+	padding := size - len(text)%size
+	data := append([]byte(text), bytes.Repeat([]byte{byte(padding)}, padding)...)
+	for i := 0; i < len(data); i += size {
+		g.block.Encrypt(data[i:i+size], data[i:i+size])
+	}
+	return base64.StdEncoding.EncodeToString(data)
 }
 
 type purchaseRequest struct {
@@ -91,7 +109,7 @@ func (g *Gateway) purchase(ctx context.Context, inv gopay.Invoice) (*gopay.Check
 	tx := gopay.Transaction{Gateway: Name, OrderID: kit.OrderID(inv), Amount: inv.Amount}
 	amount := strconv.FormatInt(rials, 10)
 	// Like multipay, the signature is in base64 twice.
-	signature := g.signer.Sign(g.cfg.TerminalID + ";" + tx.OrderID + ";" + amount)
+	signature := g.sign(g.cfg.TerminalID + ";" + tx.OrderID + ";" + amount)
 	resp, err := g.http.JSON(ctx, http.MethodPost, requestURL, nil, purchaseRequest{
 		TerminalID:    g.cfg.TerminalID,
 		MerchantID:    g.cfg.MerchantID,
