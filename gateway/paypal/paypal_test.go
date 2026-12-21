@@ -241,6 +241,10 @@ func TestRefund(t *testing.T) {
 	if _, err := g.Refund(context.Background(), tx); !errors.Is(err, gopay.ErrMissingData) {
 		t.Errorf("refund without a capture: error %v, want ErrMissingData", err)
 	}
+	_, err := g.RefundPartially(context.Background(), paid, gopay.Money{Value: 500, Currency: "EUR"})
+	if e := gatewaytest.Error(t, err, paypal.Name, gopay.OpRefundPartially); !errors.Is(e, gopay.ErrInvalidAmount) {
+		t.Errorf("refund of euros: error %v, want ErrInvalidAmount", err)
+	}
 }
 
 func TestInquire(t *testing.T) {

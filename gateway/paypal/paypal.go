@@ -296,7 +296,7 @@ func (g *Gateway) RefundPartially(ctx context.Context, tx gopay.Transaction, par
 		}
 		return g.refund(ctx, tx, &a)
 	}()
-	return receipt, kit.Wrap(Name, gopay.OpRefund, err)
+	return receipt, kit.Wrap(Name, gopay.OpRefundPartially, err)
 }
 
 func (g *Gateway) refund(ctx context.Context, tx gopay.Transaction, part *amount) (*gopay.Receipt, error) {

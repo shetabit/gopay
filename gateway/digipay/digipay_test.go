@@ -255,7 +255,8 @@ func TestRefundPartially(t *testing.T) {
 	}
 
 	for _, amount := range []gopay.Money{gopay.Rials(0), gopay.Rials(15001), {Value: 100, Currency: "USD"}} {
-		if _, err := g.RefundPartially(context.Background(), verified, amount); !errors.Is(err, gopay.ErrInvalidAmount) {
+		_, err := g.RefundPartially(context.Background(), verified, amount)
+		if e := gatewaytest.Error(t, err, digipay.Name, gopay.OpRefundPartially); !errors.Is(e, gopay.ErrInvalidAmount) {
 			t.Errorf("refund of %v: error %v, want ErrInvalidAmount", amount, err)
 		}
 	}

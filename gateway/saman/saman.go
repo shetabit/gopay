@@ -167,7 +167,7 @@ func (g *Gateway) Refund(ctx context.Context, tx gopay.Transaction) (*gopay.Rece
 // which needs its ReferenceID and the password of the merchant.
 func (g *Gateway) RefundPartially(ctx context.Context, tx gopay.Transaction, amount gopay.Money) (*gopay.Receipt, error) {
 	receipt, err := g.refund(ctx, tx, amount)
-	return receipt, kit.Wrap(Name, gopay.OpRefund, err)
+	return receipt, kit.Wrap(Name, gopay.OpRefundPartially, err)
 }
 
 func (g *Gateway) refund(ctx context.Context, tx gopay.Transaction, amount gopay.Money) (*gopay.Receipt, error) {

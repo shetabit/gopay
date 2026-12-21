@@ -192,7 +192,7 @@ func TestRefundFails(t *testing.T) {
 	g, server = newGateway(t, "P1")
 	server.Text(referenceURL, http.StatusOK, "text/xml", envelope("reverseTransaction1", "-17"))
 	_, err := g.RefundPartially(context.Background(), verified, gopay.Tomans(400))
-	if e := gatewaytest.Error(t, err, saman.Name, gopay.OpRefund); e.Code != "-17" {
+	if e := gatewaytest.Error(t, err, saman.Name, gopay.OpRefundPartially); e.Code != "-17" {
 		t.Errorf("error = %#v", e)
 	}
 	if _, err := g.Refund(context.Background(), tx); !errors.Is(err, gopay.ErrMissingData) {

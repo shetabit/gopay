@@ -236,10 +236,10 @@ func (g *Gateway) Refund(ctx context.Context, tx gopay.Transaction) (*gopay.Rece
 func (g *Gateway) RefundPartially(ctx context.Context, tx gopay.Transaction, amount gopay.Money) (*gopay.Receipt, error) {
 	if amount.Currency != tx.Amount.Currency || amount.Value <= 0 || amount.Value > tx.Amount.Value {
 		err := fmt.Errorf("%w: %s is no part of %s", gopay.ErrInvalidAmount, amount, tx.Amount)
-		return nil, kit.Wrap(Name, gopay.OpRefund, err)
+		return nil, kit.Wrap(Name, gopay.OpRefundPartially, err)
 	}
 	receipt, err := g.refund(ctx, tx, amount)
-	return receipt, kit.Wrap(Name, gopay.OpRefund, err)
+	return receipt, kit.Wrap(Name, gopay.OpRefundPartially, err)
 }
 
 func (g *Gateway) refund(ctx context.Context, tx gopay.Transaction, amount gopay.Money) (*gopay.Receipt, error) {

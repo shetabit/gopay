@@ -49,6 +49,7 @@ const (
 	OpSettle           Op = "settle"
 	OpCancel           Op = "cancel"
 	OpRefund           Op = "refund"
+	OpRefundPartially  Op = "refund partially"
 	OpUpdate           Op = "update"
 )
 
